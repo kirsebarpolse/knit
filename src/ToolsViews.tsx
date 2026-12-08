@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Minus, Plus, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
+import { RotateCcw, Sparkles, Trash2 } from 'lucide-react';
 import type { CustomStitch, Gauge, KnitDocument, Lang, ProjectItem } from './core';
 import { makeBlankPattern, tFor } from './core';
 import { GLOSSARY_ENTRIES, checkStandaloneRow } from './knitEngine';
-import { Button, Card, FieldLabel, Input, SectionTitle, Select, TableWrap, Textarea } from './ui';
+import { Button, Card, FieldLabel, Input, SectionTitle, Select, Stepper, TableWrap, Textarea } from './ui';
 
 /* ==========================================================================
    Knit Workshop — Calculators, Templates, Projects & Reference Views
@@ -95,6 +95,11 @@ export const CalculatorsView: React.FC<{ gauge: Gauge; lang: Lang }> = ({ gauge,
 
   return (
     <div className="mx-auto max-w-4xl px-4 pt-6 pb-24 md:py-8 space-y-6">
+      <p className="text-sm text-ink-secondary">
+        {lang === 'hu'
+          ? 'Számold ki, hány szem és sor kell a kívánt centiméterhez, hogyan oszd el a szaporításokat, vagy váltsd át a tűméreteket.'
+          : 'Calculate stitches and rows for any centimeter target, space increases/decreases evenly, and convert needle sizes.'}
+      </p>
       <Card>
         <SectionTitle className="mb-4">{t.calc.sizeTitle}</SectionTitle>
         <div className="grid sm:grid-cols-2 gap-4">
@@ -129,7 +134,14 @@ export const CalculatorsView: React.FC<{ gauge: Gauge; lang: Lang }> = ({ gauge,
       </Card>
 
       <Card>
-        <SectionTitle className="mb-4">{t.calc.distTitle}</SectionTitle>
+        <div className="space-y-1 mb-4">
+          <SectionTitle>{t.calc.distTitle}</SectionTitle>
+          <p className="text-sm text-ink-muted">
+            {lang === 'hu'
+              ? 'Egyenletesen elosztja a szaporításokat vagy fogyasztásokat a soron vagy a sorok között, hogy szabályos legyen a forma.'
+              : 'Evenly spaces increases or decreases across your stitches or rows so shaping stays balanced.'}
+          </p>
+        </div>
         <div className="grid sm:grid-cols-3 gap-4">
           <label className="block">
             <FieldLabel>{lang === 'hu' ? 'Szemek a tűn' : 'Stitches on needle'}</FieldLabel>
@@ -200,7 +212,7 @@ export const CalculatorsView: React.FC<{ gauge: Gauge; lang: Lang }> = ({ gauge,
               ))}
             </Select>
           </label>
-          <p className="mt-4 text-base font-semibold text-accent tabular-nums">
+          <p className="mt-4 text-base font-semibold text-fn-knit-ink tabular-nums">
             {selNeedle[0]} mm = US {selNeedle[1]} = UK {selNeedle[2]}
           </p>
         </Card>
@@ -225,7 +237,7 @@ export const CalculatorsView: React.FC<{ gauge: Gauge; lang: Lang }> = ({ gauge,
                 {YARN_WEIGHTS.map((y) => {
                   const hit = gauge.s >= y.min && gauge.s <= y.max;
                   return (
-                    <tr key={y.name} className={hit ? 'bg-accent-soft font-semibold' : ''}>
+                    <tr key={y.name} className={hit ? 'bg-fn-knit-soft font-semibold' : ''}>
                       <td className="px-3 py-2">{y.name}</td>
                       <td className="px-3 py-2 text-right">
                         {y.min}–{y.max}
@@ -473,9 +485,16 @@ export const TemplatesView: React.FC<{
   return (
     <div className="mx-auto max-w-4xl px-4 pt-6 pb-24 md:py-8 space-y-6">
       <Card>
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
-          <SectionTitle>{t.tpl.title}</SectionTitle>
-          <Button variant="primary" onClick={handleOpenInDesigner}>
+        <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
+          <div className="space-y-1 flex-1 min-w-[220px]">
+            <SectionTitle className="border-b-0 pb-0">{t.tpl.title}</SectionTitle>
+            <p className="text-sm text-ink-secondary">
+              {lang === 'hu'
+                ? 'Válassz ruhadarabot és méretet — kiszámoljuk a felszedést és a lépéseket, vagy nyisd meg rögtön a Tervezőben.'
+                : 'Pick a garment and size to calculate cast-on and steps, or open a starter chart directly in the Designer.'}
+            </p>
+          </div>
+          <Button variant="primary" fn="knit" onClick={handleOpenInDesigner}>
             <Sparkles className="w-4 h-4" />
             {t.tpl.openInDesigner}
           </Button>
@@ -523,18 +542,18 @@ export const TemplatesView: React.FC<{
           </label>
         </div>
 
-        <div className="mt-6 pt-6 border-t border-line">
+        <div className="mt-8">
           <h3 className="font-display text-lg font-semibold text-ink">{plan.title}</h3>
           <p className="mt-1 text-base text-ink-secondary tabular-nums">
             {lang === 'hu' ? 'Szemfelszedés:' : 'Cast-on:'} <strong className="text-ink">{plan.co}</strong>{' '}
             {lang === 'hu' ? 'szem' : 'stitches'}
           </p>
 
-          <ul className="mt-4 divide-y divide-line">
+          <ul className="mt-4 space-y-1">
             {plan.steps.map((step, k) => {
               const checked = !!doneSteps[k];
               return (
-                <li key={k} className="py-3.5">
+                <li key={k} className="py-2.5">
                   <label className="flex items-start gap-3.5 cursor-pointer">
                     <input
                       type="checkbox"
@@ -552,7 +571,7 @@ export const TemplatesView: React.FC<{
           </ul>
         </div>
 
-        <div className="mt-6 pt-6 border-t border-line grid md:grid-cols-2 gap-6">
+        <div className="mt-8 grid md:grid-cols-2 gap-6">
           <TableWrap>
             <table className="w-full text-sm sm:text-base tabular-nums">
               <thead className="bg-surface-subtle text-ink-secondary text-sm">
@@ -563,7 +582,7 @@ export const TemplatesView: React.FC<{
               </thead>
               <tbody className="divide-y divide-line">
                 {SIZES.map((sz, idx) => (
-                  <tr key={sz} className={idx === sizeIdx && !customCm ? 'bg-accent-soft font-semibold' : ''}>
+                  <tr key={sz} className={idx === sizeIdx && !customCm ? 'bg-fn-knit-soft font-semibold' : ''}>
                     <td className="px-3 py-2">{sz}</td>
                     <td className="px-3 py-2 text-right">{buildPlan(type, idx, 0, gauge, lang).co}</td>
                   </tr>
@@ -664,6 +683,11 @@ export const ProjectsView: React.FC<{
 
   return (
     <div className="mx-auto max-w-4xl px-4 pt-6 pb-24 md:py-8 space-y-6">
+      <p className="text-sm text-ink-secondary">
+        {lang === 'hu'
+          ? 'Kövesd a folyamatban lévő kötéseidet sor- és ismétlésszámlálókkal, fonal- és tűjegyzetekkel — minden automatikusan mentődik.'
+          : 'Track ongoing knits with row & repeat counters and yarn/needle notes — saved automatically in your browser.'}
+      </p>
       {projects.map((p, pIdx) => (
         <Card key={p.id} className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -676,7 +700,7 @@ export const ProjectsView: React.FC<{
               className="font-display text-lg font-semibold bg-transparent rounded-kw-sm border-b border-transparent focus:border-accent-line focus:bg-surface-subtle/60 outline-none px-1.5 py-1 text-ink flex-1 min-w-[180px]"
             />
             <div className="flex items-center gap-2">
-              <Button variant="secondary" onClick={() => addCounter(pIdx)} disabled={p.k.length >= 12}>
+              <Button variant="secondary" fn="knit" onClick={() => addCounter(pIdx)} disabled={p.k.length >= 12}>
                 {t.proj.addCounter}
               </Button>
               <Button variant="danger" onClick={() => deleteProject(pIdx)} aria-label={t.proj.deleteProject}>
@@ -685,7 +709,7 @@ export const ProjectsView: React.FC<{
             </div>
           </div>
 
-          <div className="divide-y divide-line">
+          <div className="space-y-3">
             {p.k.map((counter, cIdx) => (
               <div key={cIdx} className="py-3 flex flex-wrap items-center justify-between gap-3">
                 <Input
@@ -698,43 +722,34 @@ export const ProjectsView: React.FC<{
                 />
 
                 <div className="flex items-center gap-2">
+                  <Stepper
+                    size="lg"
+                    fn="knit"
+                    incrementVariant="primary"
+                    label={counter.n}
+                    value={counter.c}
+                    onDecrement={() => updateCounter(pIdx, cIdx, -1)}
+                    onIncrement={() => updateCounter(pIdx, cIdx, 1)}
+                    decrementDisabled={counter.c <= 0}
+                    decrementLabel={lang === 'hu' ? 'Csökkentés' : 'Decrease'}
+                    incrementLabel={lang === 'hu' ? 'Növelés' : 'Increase'}
+                  />
                   <Button
                     variant="icon"
-                    size="icon"
-                    onClick={() => updateCounter(pIdx, cIdx, -1)}
-                    aria-label={lang === 'hu' ? 'Csökkentés' : 'Decrease'}
-                    className="min-h-[44px] min-w-[44px]"
-                  >
-                    <Minus className="w-4 h-4" />
-                  </Button>
-                  <span className="min-w-[60px] text-center font-mono text-2xl font-semibold tabular-nums text-ink">
-                    {counter.c}
-                  </span>
-                  <Button
-                    variant="primary"
-                    onClick={() => updateCounter(pIdx, cIdx, 1)}
-                    aria-label={lang === 'hu' ? 'Növelés' : 'Increase'}
-                    className="min-h-[44px] min-w-[54px]"
-                  >
-                    <Plus className="w-5 h-5" />
-                  </Button>
-                  <Button
-                    variant="icon"
-                    size="icon"
+                    size="touchIcon"
                     onClick={() => updateCounter(pIdx, cIdx, 'reset')}
                     title={t.proj.reset}
                     aria-label={t.proj.reset}
-                    className="min-h-[44px] min-w-[44px] text-ink-muted"
+                    className="text-ink-muted"
                   >
                     <RotateCcw className="w-4 h-4" />
                   </Button>
                   {p.k.length > 1 && (
                     <Button
                       variant="danger"
-                      size="icon"
+                      size="touchIcon"
                       onClick={() => removeCounter(pIdx, cIdx)}
                       aria-label={lang === 'hu' ? 'Számláló eltávolítása' : 'Remove counter'}
-                      className="min-h-[44px] min-w-[44px]"
                     >
                       <Trash2 className="w-4 h-4 text-white" />
                     </Button>
@@ -758,7 +773,7 @@ export const ProjectsView: React.FC<{
       ))}
 
       {projects.length < 20 && (
-        <Button variant="secondary" onClick={addProject} className="px-5 py-3 min-h-[44px] text-sm">
+        <Button variant="secondary" fn="knit" onClick={addProject} className="px-5 py-3 min-h-[44px] text-sm">
           {t.proj.addProject}
         </Button>
       )}
@@ -806,54 +821,54 @@ export const ReferenceView: React.FC<{ customStitches: CustomStitch[]; lang: Lan
     lang === 'hu'
       ? [
           [
-            '1. Hogyan működik a rács?',
-            'Képzeld el a rácsot a kötött darabod térképeként: minden kis négyzet egyetlen szem, a sorok pedig alulról felfelé haladnak — pontosan úgy, ahogy a kezedben kötöd őket.',
+            '1. Hogyan működik a rács és a felső fejléc?',
+            'Képzeld el a rácsot a kötött darabod térképeként: minden kis négyzet egyetlen szem, a sorok pedig alulról felfelé haladnak — pontosan úgy, ahogy a kezedben kötöd őket. A felső morzsa-fejlécben látod az aktív minta nevét és méretét (pl. 24 × 24): a névre kattintva a Mintáim könyvtárba, a méretre kattintva a Vászon és export beállításokhoz jutsz.',
           ],
           [
-            '2. Szín és szemjel választása',
-            'A vászon feletti sávban (mobilon a fonal gombnál) tudsz fonalat választani vagy új színt keverni. Ha nem választasz külön szemjelet, minden színes négyzet egyszerű sima szemként fog megjelenni.',
+            '2. Eszközök, fonalak és szemjelek választása',
+            'Asztalon és tableten a legszélső bal oldali ikonsávon válthatsz a négy tervezői kategória között (Rajzeszközök, Ecset és tükör, Kitöltések és motívumok, Vászon és export), a jobb oldali Szemjelek panelben pedig közérthető magyar nevekkel választhatsz szemjeleket. Telefonon az Eszközök, Fonal és Szem lebegő gombok nyitják ugyanezeket. Ha nem adsz meg külön szemjelet, a festett négyzet sima szemként jelenik meg.',
           ],
           [
-            '3. Rajzolás és javítás',
-            'Kattints vagy húzd végig az ujjad a négyzethálón a festéshez. Ha elrontottál valamit, használd a Visszavonás nyilat (mobilon kétujjas koppintás), a radírt, vagy a felső Törlés gombot. A vászon négy szélén lévő +/− gombokkal bármikor növelheted vagy csökkentheted a sorok és szemek számát.',
+            '3. Rajzolás, javítás, törlés és átméretezés',
+            'Kattints vagy húzd végig az ujjad a négyzethálón a festéshez. Ha elrontottál valamit, használd a Visszavonás nyilat (mobilon kétujjas koppintás), a radírt, vagy a felső Műveletek menü → Üres vászon parancsát. A vászon négy szélén lévő +/− gombokkal közvetlenül növelheted vagy csökkentheted a sorok és szemek számát, pontos mérethez pedig koppints a felső fejléc méretkijelzésére.',
           ],
           [
-            '4. Kötött előnézet és szemszám-ellenőrzés',
-            'Kapcsold át a nézetet „Kötött kép”-re, ha látni szeretnéd, hogyan mutat majd a minta valódi szemekkel. A jobb oldali vagy alsó Ellenőrzés fül automatikusan szól, ha egy sorban elcsúszik a szemszám, vagy két szín között túl hosszú szál futna a hátoldalon.',
+            '4. Kötött előnézet és felugró ellenőrzés',
+            'Kapcsold át a nézetet „Kötött”-re, ha valódi szemekkel szeretnéd látni a mintát. A felső sáv „Ellenőrzés” gombja (mobilon az Ellenőrzés lebegő gomb) egy központi, elmosott hátterű ablakot nyit meg: itt egy helyen látod az esetleges szemszám-hibákat, a túl hosszú lebegő szálakat, a fonaligényt, a kiemelő jelölőt és a soronkénti kötési leírást.',
           ],
           [
             '5. Kézmentes Kötés mód',
-            'Ha elkészült a minta és nekikezdesz a kötésnek, kapcsold be a Kötés módot! Ez lezárja a rajzolást (hogy véletlenül se módosítsd a tervet), kiemeli az aktuális sort, elhalványítja a kész részeket, és ébren tartja a képernyőt.',
+            'Ha elkészült a minta és nekikezdesz a kötésnek, kapcsold be a jobb felső sarokban a Kötés módot! Ez lezárja a rajzolást (hogy véletlenül se módosítsd a tervet), kiemeli az aktuális sort, elhalványítja a kész részeket, lépésekre bontja a sort, és ébren tartja a képernyőt.',
           ],
           [
-            '6. Automatikus mentés és nyomtatás',
-            'A mintáid automatikusan a böngésződben maradnak — internet nélkül és fiók nélkül is. A Menü → Minta, méret és export alatt bármikor letöltheted a kész tervet képként, nyomtatható PDF-ként (akár több A4-es lapra bontva), vagy szöveges sorleírásként.',
+            '6. Automatikus mentés, téma, nyelv és export',
+            'A mintáid automatikusan a böngésződben maradnak — internet és fiók nélkül is. Asztalon és tableten a legszélső bal ikonsáv alján találod a Mintáim könyvtárat, a Világos/Sötét témát és a HU · EN nyelvváltót; telefonon a Műveletek menüből éred el őket, míg a nézetek között az alsó lebegő kapszulasávval válthatsz. Exportálni (PNG, SVG, akár több A4-es lapra bontott PDF, szöveg vagy .knit) a Vászon és export kategóriából vagy a Műveletek menüből tudsz.',
           ],
         ]
       : [
           [
-            '1. How the grid works',
-            'Think of the grid as a map of your knitting: each square is a single stitch, and rows are read from bottom to top — just like the fabric grows on your needles.',
+            '1. How the grid & header work',
+            'Think of the grid as a map of your knitting: each square is a single stitch, and rows read from bottom to top — just like the fabric grows on your needles. The clean breadcrumb header shows your active pattern name and size (e.g. 24 × 24): click the name to open My Patterns, or click the dimensions to jump to Canvas & Export settings.',
           ],
           [
-            '2. Picking yarn colors & stitch symbols',
-            'Choose or customize yarn colors in the strip above the canvas (or via the Yarn button on mobile). If you paint with color only and no extra symbol, the cell represents a standard plain knit stitch.',
+            '2. Picking tools, yarns & stitch symbols',
+            'On desktop and tablet, use the outermost left icon rail to switch between the four Designer categories (Drawing tools, Brush & mirror, Fills & motifs, Canvas & export), and pick stitches by plain-language name in the right-hand Stitch Symbols panel. On phones, use the floating Tools, Yarn, and Stitches islands. Painting with color only uses a standard knit stitch.',
           ],
           [
             '3. Drawing, fixing mistakes & resizing',
-            'Click or drag across squares to paint. Made a slip? Use Undo (or a two-finger tap on touch screens), the Eraser, or the top Clear button. You can add or remove rows and columns anytime with the +/− controls around the canvas edges.',
+            'Click or drag across squares to paint. Made a slip? Use Undo (or a two-finger tap on touch screens), the Eraser, or Actions → Clear all in the top bar. Add or remove rows and columns directly with the +/− controls around the canvas edges, or click the size readout in the top breadcrumb for exact dimensions.',
           ],
           [
-            '4. Realistic preview & automatic checks',
-            'Switch to Knitted view to see your pattern in real stitch proportions. The Checks tab automatically warns you if a row gains or loses stitches unexpectedly, or if a yarn float stretches too far across the back.',
+            '4. Realistic preview & floating Checks modal',
+            'Switch to Knitted view to preview real stitch proportions. Click Checks in the top bar (or the floating Checks island on mobile) to open a centered modal over a blurred backdrop showing stitch-count errors, long yarn floats, yarn usage, spotlight highlighting, and row-by-row instructions together.',
           ],
           [
             '5. Hands-free Knit Mode',
-            'Ready to knit? Turn on Knit Mode to lock the grid against accidental taps, highlight your active row, dim finished rows below it, and keep your screen awake while you work.',
+            'Ready to knit? Turn on Knit Mode in the top right to lock the grid against accidental edits, highlight your active row, dim finished rows below it, break the row into checkable steps, and keep your screen awake.',
           ],
           [
-            '6. Auto-save, offline use & printing',
-            'Everything saves automatically in your browser and works offline with no account needed. Open Menu → Pattern, Size and Export to download an image, printable PDF (including multi-page A4 posters), or plain-text row instructions.',
+            '6. Auto-save, theme/language & export',
+            'Everything saves automatically in your browser and works offline with no account needed. On desktop and tablet, My Patterns, Light/Dark theme, and HU · EN language switching stay pinned at the bottom of the leftmost icon rail; on phones, open them from Actions while switching app views from the floating bottom dock. Export PNG, SVG, multi-page A4 PDF, plain text, or .knit files from Canvas & export or Actions.',
           ],
         ];
 
@@ -868,6 +883,49 @@ export const ReferenceView: React.FC<{ customStitches: CustomStitch[]; lang: Lan
             </li>
           ))}
         </ol>
+
+        <div className="mt-6 pt-4">
+          <h3 className="font-display text-sm font-semibold text-ink mb-3">
+            {lang === 'hu' ? 'Színkódok funkció szerint' : 'Color guide by function'}
+          </h3>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+            {[
+              [
+                'bg-fn-draw',
+                lang === 'hu' ? 'Rajzolás és szemjelek' : 'Drawing & stitches',
+                lang === 'hu' ? 'Ceruza, fonalak, szemek, tükör, visszavonás, kitöltések' : 'Tools, yarns, stitch symbols, mirror, undo, fills',
+              ],
+              [
+                'bg-fn-canvas',
+                lang === 'hu' ? 'Vászon és megjelenés' : 'Canvas & appearance',
+                lang === 'hu' ? 'Zoom, rács/kötött nézet, szélek +/-, méret, téma, nyelv' : 'Zoom, grid/knit view, edge +/-, size, theme, language',
+              ],
+              [
+                'bg-fn-knit',
+                lang === 'hu' ? 'Kötés és ellenőrzés' : 'Knitting & checks',
+                lang === 'hu' ? 'Kötés mód, haladás, jelölő, élő szöveg, ellenőrzés' : 'Knit mode, progress, marker, live text, stitch checks',
+              ],
+              [
+                'bg-fn-file',
+                lang === 'hu' ? 'Minták és export' : 'Patterns & files',
+                lang === 'hu' ? 'Mintáim, .knit, PDF/PNG/SVG, Szöveg ↔ Rács' : 'My Patterns, .knit, PDF/PNG/SVG, Text ↔ Grid',
+              ],
+              [
+                'bg-fn-danger',
+                lang === 'hu' ? 'Törlés és hibák' : 'Clear & errors',
+                lang === 'hu' ? 'Üres vászon, törlés gombok, szemszám-eltérés figyelmeztetés' : 'Clear all, delete actions, stitch-count error alerts',
+              ],
+            ].map(([swatch, name, desc]) => (
+              <div key={name} className="flex items-start gap-2.5 rounded-kw-sm border-0 bg-surface-recessed p-2.5">
+                <span className={`mt-0.5 w-3 h-3 rounded-[2px] shadow-[inset_0_0_0_1px_rgba(128,134,148,0.4)] shrink-0 ${swatch}`} aria-hidden="true" />
+                <div className="min-w-0">
+                  <div className="font-semibold text-ink">{name}</div>
+                  <div className="text-ink-muted leading-snug mt-0.5">{desc}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </Card>
 
       <Card>
@@ -888,10 +946,10 @@ export const ReferenceView: React.FC<{ customStitches: CustomStitch[]; lang: Lan
             className="w-64 max-w-full"
           />
         </div>
-        <dl className="divide-y divide-line text-base">
+        <dl className="space-y-1 text-base">
           {allEntries.map((item) => (
             <div key={item.code} className="py-3 grid sm:grid-cols-[120px_1fr] gap-2">
-              <dt className="font-mono font-bold text-accent">{item.code}</dt>
+              <dt className="font-mono font-bold text-fn-knit-ink">{item.code}</dt>
               <dd className="text-ink-secondary">{lang === 'hu' ? item.hu : item.en}</dd>
             </div>
           ))}
@@ -930,7 +988,7 @@ export const ReferenceView: React.FC<{ customStitches: CustomStitch[]; lang: Lan
               className="font-mono"
             />
           </label>
-          <Button variant="primary" onClick={handleCheck}>
+          <Button variant="primary" fn="knit" onClick={handleCheck}>
             {t.ref.check}
           </Button>
         </div>
@@ -939,8 +997,8 @@ export const ReferenceView: React.FC<{ customStitches: CustomStitch[]; lang: Lan
             role="status"
             className={`mt-3 rounded-kw-sm px-3 py-2 text-sm font-medium ${
               checkResult.ok
-                ? 'bg-warning-surface text-warning-fg'
-                : 'bg-danger-surface text-danger-fg'
+                ? 'border-0 bg-fn-knit-soft text-fn-knit-ink'
+                : 'border-0 bg-danger-surface text-danger-fg'
             }`}
           >
             {checkResult.msg}

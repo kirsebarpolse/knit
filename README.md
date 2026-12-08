@@ -12,51 +12,53 @@ Browser-based, offline-capable knitting pattern designer and toolkit featuring a
 
 ### Workspace and Visual System
 
-* **Adaptive Three-Tier Studio Layout:**
-  * **Desktop (`1024px+`):** Full-bleed four-column docked workspace combining a collapsible left **Tools** dock, central drafting canvas, and two independent right docks (**Stitch Symbols** and **Studio Inspector**) — all three side docks start **closed as compact `60px` icon rails** by default so the chart stays front and center.
-  * **Tablet (`768px–1023px`):** Slim docked left and right studio rails (`62px` wide with `44px+` touch targets) providing 1-tap access to drawing tools, brush modes, mirror axes, stylus-only palm rejection, Undo/Redo, fit zoom, Zen mode, and slide-over side sheets.
-  * **Phone (`< 768px`):** Full-viewport `dvh` canvas that continuously auto-fits the chart (including perimeter edge controls) to the screen on open, resize, view switch, and rotation—paired with 5 streamlined draggable floating islands (**Tools and brush**, **Stitches**, **Yarns**, **View and actions**, **Inspector**) and a direct 1-tap **Undo / Redo** capsule with automatic collision/overlap protection across tight viewports and `16px` OS edge-swipe margins, plus swipe-down-to-dismiss bottom sheets (`Stitches`, `Yarns`, `Inspector`, `Fills and Stamps`, `Pattern, Size and Export`).
-* **Top Workspace Menu and Quick Rails:** A **Menu** dropdown in the top workspace bar keeps **Add custom stitch**, **Grid editor**, **Fills and Stamps**, **Pattern, Size and Export**, and layout actions reachable even when every sidebar is collapsed (plus **Brush mode**, **Mirror H/V**, and panel toggles on desktop), while the sub-toolbar adapts compactly on narrow phones (`< 640px`) and offers 1-tap **row adjustment** and undoable **Clear** actions. Closed desktop icon rails also display clickable icons for **Mirror H/V** axes and **Brush modes** (`Yarn + stitch`, `Yarn only`, `Stitch only`), active stitch glyphs, status indicators, and pinned modal triggers.
-* **Clean Spacing & Visual Discipline:** Side panels separate internal groups with subtle vertical spacing instead of harsh divider lines; buttons are borderless with subtle `<= 0.7px` bottom shading and tightened (`-38%`) corner radii; yarn color swatches above the canvas are borderless; while form inputs, canvas bounds, tables, and `:focus-visible` rings maintain crisp WCAG 1.4.11 / 2.4.7 outlines (`#121212` in light mode, `#2E2E33`/`#6E6E77` in dark mode).
-* **Monochrome UI + `#002420` Pine-Teal Status System + Earthy Yarn Palette:** Strict black, white, and neutral gray studio surfaces keep visual fatigue low; color appears on the earthy pastel yarn palette (`#260E14`, `#3F2721`, `#6F4638`, `#A1805C`, `#B9B1AA`, `#D7CFB9`) and on the WCAG AA/AAA **`#002420` deep pine-teal** error, warning, delete (pure white trash icons on `#002420`), and status system (`#002420` / `#0D3D37` / `#14524A` with `#E8F7F4` / `#FFFFFF` foregrounds in light mode, and `#7BD1C2` / `#62BAAC` WCAG AA foregrounds in dark mode).
-* **Light and Pitch-Black Dark Mode:** Subtle dotted drafting stage in light mode, pure black canvas surround in dark mode with shadowless panels.
-* **Zen Mode (`Tab`):** Hides all sidebars, tablet rails, and floating islands so the chart occupies the full viewport.
+* **Discord + Linear Three-Tier Island Architecture:**
+  * **Desktop (`1024px+`):** A soft-graphite canvas backdrop (`#0F1012` dark / `#E9ECF1` light) shows through crisp `6–8px` spacing gaps separating borderless studio islands:
+    * **Single Leftmost Outer Icon Rail (`52px`):** Recessed Discord-style vertical rail holding the 5 main views (**Designer**, **Templates**, **Projects**, **Calculators**, **Reference**), 4 contextual Designer categories (**Drawing tools**, **Brush & mirror**, **Fills & motifs**, **Canvas & export**) in the middle, and **My Patterns**, **Theme**, and **HU / EN** at the bottom.
+    * **Expandable Left Category List (`232–244px`):** Opens next to the outer rail for the active category in a clean **1-column vertical `[Icon] [Label]` list** with inline controls for tools, brush modes, mirror axes, quick fills/stamps, gauge/export, and canvas resizing.
+    * **Single Linear Breadcrumb Top Header (`44px`):** Displays `Knit Workshop / <Pattern Name> · <cols>×<rows> · <cm>` (clickable pattern name opens My Patterns; clickable size opens Canvas & Export) alongside an error/float status badge, Undo/Redo, Zoom/Fit, recessed `Grid | Knitted` switch, `A/B` yarn letters, Zen mode, **Checks**, `Ctrl+K` Command Palette, **Actions** menu, and **Knit Mode**.
+    * **Mirror-Symmetric Right Stitch Symbols Island (`52px` rail or `228–240px` expanded):** Collapses to a quick symbol strip or expands into a **1-column vertical list** placing plain-language stitch names on the left and glyph boxes on the right (without `yo`/`kfb` abbreviation clutter).
+  * **Tablet (`768px–1023px`):** Shares the leftmost **Outer Icon Rail** and expandable **Left Category List** paired with a `52px` **Right Tablet Rail** (`Undo/Redo`, `Stitches` sheet, `Yarns` sheet, `Checks` modal, `Grid/Knitted`, `Fit`, `Zen`) and slide-over touch sheets.
+  * **Phone (`< 768px`):** Full-viewport `dvh` auto-fitting canvas paired with a compact breadcrumb header (**Actions** menu + **Knit Mode**), a floating borderless bottom capsule dock (**MobileBottomDock**) for switching the 5 app views, 5 draggable floating studio islands (**Tools & brush**, **Stitches**, **Yarns**, **View & zoom**, **Checks**), a 1-tap **Undo / Redo** capsule with overlap/edge-margin protection, a **2-column Tools popover** (mini left category rail + vertical `[Icon] [Label]` list), and swipe-down bottom sheets (with a vertical plain-name **Stitches** list).
+* **Borderless Surface Depth & Top Edge Light:** Islands, cards, buttons, and inputs avoid harsh borders entirely—relying on subtle graphite/slate tone steps (`#0F1012` → `#16181D` → `#1B1D24` / `#22252F` in dark mode; `#E9ECF1` → `#F7F8FA` → `#FFFFFF` in light mode) and soft top inner edge highlights (`inset 0 1px 0`) for a calm, flat, glass-like hierarchy without pushbutton drop shadows.
+* **Subtle 4-Color Functional System + Soft Off-White Ink:** Resting controls stay quiet neutral graphite; restrained functional accents guide attention (`#86BCBD` drawing & stitches, `#A4CE8B` knitting & checks, `#F7E49B` patterns & exports, `#FF746C` clear & stitch errors), paired with optical off-white text (`#EEF0F4`) in dark mode to avoid pure `#FFFFFF` glare.
+* **Zen Mode (`Tab`):** Hides the outer rail, category island, stitch symbols island, tablet rail, and mobile islands so the chart occupies the full viewport.
 
 ### Key Features
 
 #### 1. Pattern Designer Workspace (`Designer`)
 * **Dual View Modes:** Classic symbol **Grid View** (5-stitch and 10-stitch helper lines with odd/even row direction markers) and gauge-accurate **Knitted View**.
 * **Color-Vision Accessibility (`A/B`):** Optionally displays yarn letters (`A–L`) directly inside grid cells.
-* **Drawing Tools (Left Dock):** Pencil (`P`), Eraser (`E`), No Stitch / Hatched Skip (`N`), Flood Fill (`F`), Line (`L`), Rectangle (`R`), Eyedropper (`I` or hold `Alt`), Selection (`S`), and Hand Pan (`H` or hold `Space`).
-* **Brush Modes and Symmetry:** Paint in **Yarn + stitch**, **Yarn only**, or **Stitch only** mode, with horizontal and vertical mirror axes and live guide lines—accessible in the expanded left dock, on closed left/right icon rails, and in the top **Menu** dropdown.
+* **Drawing Tools (Left Category Island / Mobile Tools Popover):** Pencil (`P`), Eraser (`E`), No Stitch / Hatched Skip (`N`), Flood Fill (`F`), Line (`L`), Rectangle (`R`), Eyedropper (`I` or hold `Alt`), Selection (`S`), and Hand Pan (`H` or hold `Space`).
+* **Brush Modes and Symmetry:** Paint in **Yarn + stitch**, **Yarn only**, or **Stitch only** mode, with horizontal and vertical mirror axes and live guide lines—accessible in the **Brush & mirror** left category, tablet/mobile tools popovers, and the top **Actions** menu.
 * **Yarn Palette:** Up to 12 yarns (`A–L`) with circular color pickers, live stitch counts, and percentage/meter/gram usage estimates.
-* **Dedicated Stitch Symbols Column (Right Dock 1):** Starts collapsed as a single-click symbol glyph strip with a pinned **Add custom stitch** icon at the bottom, and expands into a two-column symbol grid covering all 13 built-in stitches (`k`, `p`, `yo`, `k2tog`, `skp`, `ssk`, `kfb`, `m1`, `sl`, `k3tog`, `cdd`, `c4f`, `c4b`) plus custom user-defined stitches (`uses` / `makes` stitch counts via the standalone **Add custom stitch** modal). 4-stitch cables (`c4f`, `c4b`) span cleanly across adjacent cells.
-* **Selection and Transforms:** Copy, cut, paste, fill, clear, horizontal and vertical flip (automatically mirroring directional decreases and cables: `k2tog ↔ skp/ssk`, `c4f ↔ c4b`), and Undo/Redo history—rendered in a single-line horizontally scrollable touch action bar on narrow screens.
-* **Fill Generators and Motif Stamps (`Fills and Stamps` drawer):**
-  * Built-in houndstooth, horizontal/vertical stripes, checkerboard, zigzag, and diamond generators.
+* **Dedicated Stitch Symbols Island (Right Panel / Touch Sheet):** Collapses to a single-click symbol glyph strip with a pinned **Add custom stitch** trigger at the bottom, or expands to a readable 1-column vertical list (`[Plain Name] [Glyph]`) covering all 13 built-in stitches (knit, purl, yarn over, directional decreases, increases, slip, double decreases, and 4-stitch cables that span adjacent cells) plus custom user-defined stitches (`uses` / `makes` stitch counts).
+* **Selection and Transforms:** Copy, cut, paste, fill, clear, horizontal and vertical flip (automatically mirroring directional decreases and cables), and Undo/Redo history—rendered in a single-line horizontally scrollable touch action bar on narrow screens.
+* **Fill Generators and Motif Stamps (`Fills & motifs` category & drawer):**
+  * Built-in houndstooth, horizontal/vertical stripes, checkerboard, zigzag, and diamond generators, accessible inline from the **Fills & motifs** left category or full drawer/sheet.
   * Save any selection as a reusable motif stamp with a live transparent ghost preview on mouse hover or direct tap/cursor placement on touch screens.
 * **Command Palette (`Ctrl/Cmd + K`), Ghost HUD, and Touch Loupe:** Searchable quick-action launcher, live row/stitch coordinate HUD beside the mouse cursor, and an elevated fingertip **Touch Loupe** while actively drawing on touch devices.
 
-#### 2. Right Studio Inspector (Right Dock 2)
-* **Compact Closed Rail (`60px`):** Shows live chart health status, direct **Live Text / Checks / Legend** jump icons, clickable **Mirror H/V** and **Brush mode** state icons, and a pinned **Grid editor** launch icon at the bottom.
-* **One-Line Health Strip:** Summarizes stitch-count errors, long float warnings, chart size, and active row instructions at a glance when expanded.
-* **Live Text Tab and Standalone Grid Editor Modal:** Real-time written row instructions synchronized with the chart; click any row to jump, copy or export `.txt`, or open the dedicated **Grid editor** modal from the pinned footer, top **Menu**, or command palette to edit written instructions back onto the grid.
+#### 2. Floating Studio Inspector (`Checks` Modal)
+* **Centered Blurred-Backdrop Modal:** Opens cleanly over a soft blurred backdrop from the top header **Checks** button, tablet right rail, mobile **Checks** floating island, or breadcrumb error/float alert badge—keeping the workspace uncluttered while drafting.
+* **One-Line Health Summary:** Summarizes stitch-count errors with clickable jump-to-row chips, long float warnings, chart size in stitches and centimeters, and active row instructions.
+* **Live Text Tab and Standalone Grid Editor Modal:** Real-time written row instructions synchronized with the chart; click any row to jump, copy or export `.txt`, or open the dedicated **Grid editor** modal from **Actions**, the inspector, or the Command Palette to edit written instructions back onto the grid.
 * **Checks Tab:** Per-row stitch balance table (`uses` vs `makes`), configurable float alert limit (`3–20` stitches), and multi-color row warnings.
 * **Legend Tab and Spotlight Marker:** Lists yarn usage and used stitch symbols; click any yarn or stitch row to highlight matching cells on the chart while dimming the rest.
 
 #### 3. Hands-Free Knit Mode (`Knit Mode`)
-* **Edit Lock:** Prevents accidental chart edits while knitting.
+* **Edit Lock:** Prevents accidental chart edits while knitting and hides drafting panels for maximum focus.
 * **Progress Tracking and Row Dimming:** Highlights the active row, optionally dims completed rows below it, and displays an overall progress bar.
 * **Interactive Step Chunks and Tap-to-Advance:** Breaks the active row into checkable step blocks, and advances to the next row when tapping the instruction bar.
 * **Repeat Cycle Counter:** Dedicated secondary counter for tracking shaping or cable repeats every `N` rows.
 * **Keep Screen On (`Wake Lock`):** Prevents screen sleep in supported browsers while knitting.
 
-#### 4. Pattern Setup, Image Import, and Export (`Pattern, Size and Export` drawer)
+#### 4. Pattern Setup, Image Import, and Export (`Canvas & export` category & drawer)
 * **Pattern and Gauge:** Edit pattern name, stitches and rows per `10 cm`, flat vs in-the-round mode, and live `1× / 2× / 3×` knitted repeat preview.
-* **4-Direction Grid Expansion & Sizing:** Add or remove rows and columns in all four directions (**Top**, **Bottom**, **Left**, **Right**) via `+/−` controls directly around the canvas, in the mobile View popover, in drawers, or via the Command Palette; resize between `2–300` stitches and `2–400` rows, clear the pattern in one tap (undoable), shift with wrap-around, and stretch rows.
+* **4-Direction Grid Expansion & Sizing:** Add or remove rows and columns in all four directions (**Top**, **Bottom**, **Left**, **Right**) via `+/−` controls directly around the canvas, in the **Canvas & export** left category, in the mobile View island, or via the Command Palette; resize between `2–300` stitches and `2–400` rows, clear the pattern in one undoable action (`Actions → Clear all`), shift with wrap-around, and stretch rows.
 * **Image Import:** Scales PNG, JPEG, WebP, or GIF images to gauge proportions using Median-Cut color quantization with brightness, contrast, dithering, and transparency-to-no-stitch options.
 * **Export Formats:** Color **PNG**, Color or Monochrome **SVG**, printable **PDF** (Color, Monochrome with yarn letters, and tiled multi-page **A4 poster**), plain-text instructions (`.txt`), and portable `.knit` project files. All exports use a clean white-paper print profile even in dark mode.
-* **Pattern Library:** Create, duplicate, import, export, and delete locally stored patterns.
+* **Pattern Library:** Create, duplicate, import, export, and delete locally stored patterns from **My Patterns** (outer rail bottom / mobile Actions menu).
 
 #### 5. Additional Tools
 * **Calculators:** Centimeter-to-stitch gauge converter, even increase/decrease spacing distributor, needle size table (`mm / US / UK`), and yarn weight guide.
@@ -75,7 +77,7 @@ Browser-based, offline-capable knitting pattern designer and toolkit featuring a
 | Hold `Alt` + Click | Temporary eyedropper |
 | `Ctrl/Cmd + Wheel` | Zoom in / out |
 | `Delete` / `Backspace` | Clear cell or selection |
-| `Esc` | Clear selection, stamp placement, or open dialog |
+| `Esc` | Clear selection, stamp placement, or open modal |
 | `Tab` | Toggle Zen Mode |
 | `Ctrl/Cmd + K` | Open Command Palette |
 | `Ctrl/Cmd + Z` / `Y` | Undo / Redo (`Shift + Ctrl/Cmd + Z` also Redo) |
@@ -109,13 +111,13 @@ Browser-based, offline-capable knitting pattern designer and toolkit featuring a
 ├── src/
 │   ├── core.ts                    # Types, EN/HU translations, validation, localStorage
 │   ├── knitEngine.ts              # Stitch analysis, canvas renderer, PNG/SVG/PDF export, image import
-│   ├── ui.tsx                     # Reusable studio UI primitives and PWA hooks
-│   ├── FloatingIslands.tsx        # Mobile draggable islands and swipe-dismissible touch studio sheets
-│   ├── DesignerWorkspace.tsx      # Designer workspace, tablet rails, drawers, library, command palette
+│   ├── ui.tsx                     # AppOuterRail, LinearTopHeader, MobileBottomDock, borderless primitives, PWA hooks
+│   ├── FloatingIslands.tsx        # Mobile draggable islands, 2-col Tools popover, vertical touch sheets
+│   ├── DesignerWorkspace.tsx      # Breadcrumb workspace, 1-col category & stitch panels, blurred Checks modal, drawers
 │   ├── ToolsViews.tsx             # Calculators, templates, projects, reference views
-│   ├── App.tsx                    # Root shell, theme switcher, navigation
+│   ├── App.tsx                    # Root Discord rail + island stack shell, theme & language sync
 │   ├── main.tsx                   # Application entry point and offline registration
-│   └── index.css                  # Centralized color tokens, typography, and dotted stage styles
+│   └── index.css                  # 3-tier graphite/slate tokens, top edge light, 4-color accents, typography
 ├── LICENSE                        # GNU General Public License v3.0
 ├── index.html
 ├── package.json
@@ -147,57 +149,59 @@ Böngészőben futó, offline képes kötésminta-tervező és kötészeti segé
 
 ### Kialakítás és munkaterület
 
-* **Három lépcsős adaptív stúdióelrendezés:**
-  * **Asztal (`1024px+`):** szegélytől szegélyig érő négyoszlopos szerkesztő összecsukható bal oldali **Eszközök** sávval, középső rajzvászonnal és két független jobb oldali oszloppal (**Szemjelek** és **Vizsgálópanel**); mindhárom oldalsó panel alapértelmezetten **zárt `60px`-es ikonsávként** indul, így a minta marad a középpontban.
-  * **Tablet (`768px–1023px`):** keskeny, dokkolt bal és jobb oldali eszköztárak (`62px` szélesség, `44px+` érintési felületek) egykoppintásos eszközökkel, ecsetmóddal, tükörtengelyekkel, tollmódos tenyérelutasítással, Visszavonás/Újra gombokkal, illesztési nagyítással, Zen móddal és oldalról nyíló fiókokkal.
-  * **Telefon (`< 768px`):** teljes `dvh` magas rajzvászon, amely megnyitáskor, átméretezéskor, nézetváltáskor és elforgatáskor is automatikusan a képernyőhöz igazítja a rácsot (a vászon körüli szegélyvezérlőkkel együtt) — **5 áthelyezhető lebegő szigettel** (**Eszközök és ecset**, **Szemjelek**, **Fonalak**, **Nézet és műveletek**, **Vizsgálópanel**) és egy **közvetlen, 1 koppintásos Visszavonás / Újra kapszulával** automatikus ütközés- és átfedésvédelemmel, `16px`-es szélső rendszer-gesztussávval, valamint ujjal lehúzható alsó lapokkal (`Szemjelek`, `Fonalak`, `Vizsgáló`, `Kitöltés és bélyegzők`, `Minta, méret és export`).
-* **Felső munkaterület-menü és zárt ikonsávok:** a felső sávban található **Menü** lenyílóból zárt oldalsávok mellett is elérhető a **Saját szemjel hozzáadása**, a **Rácsszerkesztő**, a **Kitöltés és bélyegzők**, a **Minta, méret és export**, valamint az elrendezési műveletek (asztalon kiegészítve az **Ecsetmód**, **Tükrözés** és panelkapcsolókkal), míg az al-eszköztár keskeny mobil nézetben (`< 640px`) kompakt ikonokkal biztosítja az átfedésmentes **sorléptetést** és a visszavonható **Törlés** gombot. A zárt asztali ikonsávokon közvetlenül láthatók és kapcsolhatók a **Tükör (vízszintes/függőleges)** és **Ecsetmód** (`Fonál + szem`, `Csak fonál`, `Csak szem`) ikonok, az aktív szemjelek, az állapotjelzők és az alul rögzített modális ablakindítók.
-* **Letisztult térközök és akadálymentes körvonalak:** a jobb és bal oldali panelek belső csoportjait elválasztóvonalak helyett vékony térközök választják el; a gombok körvonal nélküliek, legfeljebb `0.7px`-es alsó árnyékkal és 38%-kal csökkentett sarkokkal (`3.75px / 5px / 7.5px`); a vászon feletti fonal-színválasztók körvonal nélküliek; a beviteli mezők, a vászon, a táblázatok és a `:focus-visible` fókuszkeretek pedig megőrzik a WCAG 1.4.11 / 2.4.7 kontrasztos körvonalakat (`#121212` világos, `#2E2E33`/`#6E6E77` sötét módban).
-* **Monokróm UI + `#002420` mély fenyő-türkiz állapotszínek + földes pasztell fonalpaletta:** a világos és sötét stúdiófelületek szigorúan monokróm fekete, fehér és semleges szürke tónusúak; a földes pasztell fonalpaletta (`#260E14`, `#3F2721`, `#6F4638`, `#A1805C`, `#B9B1AA`, `#D7CFB9`) mellett minden hiba-, figyelmeztető, törlés- (fehér kuka ikon `#002420`-on) és állapotelem a WCAG AA/AAA kompatibilis **`#002420` mély fenyő-türkiz** rendszert használja (`#002420` / `#0D3D37` / `#14524A`, világos módban `#E8F7F4` / `#FFFFFF` előtérrel, sötét módban `#7BD1C2` / `#62BAAC` kontrasztos előtérrel).
-* **Világos és tiszta fekete sötét mód:** finom pontrácsos rajzfelület világos módban, tiszta fekete vászonháttér sötét módban, árnyékmentes panelekkel.
-* **Zen mód (`Tab`):** elrejti az összes oldalsávot, tabletes sávot és lebegő szigetet, így a minta a teljes képernyőt elfoglalja.
+* **Discord + Linear háromszintű sziget-architektúra:**
+  * **Asztal (`1024px+`):** a lágy grafit főháttér (`#0F1012` sötét / `#E9ECF1` világos módban) `6–8px`-es tiszta réseken át látszik ki, amelyek szegélyek nélkül választják el a szigeteket:
+    * **Egyetlen legszélső bal ikonsáv (`52px`):** mélyített Discord-stílusú oszlop, amely felül az 5 fő nézetet (**Tervező**, **Sablonok**, **Projektek**, **Számológép**, **Útmutató**), középen a 4 kontextuális tervezői kategóriát (**Rajzeszközök**, **Ecset és tükör**, **Kitöltések és motívumok**, **Vászon és export**), alul pedig a **Mintáim**, **Téma** és **HU / EN** gombokat egyesíti.
+    * **Nyitható bal kategória-lista (`232–244px`):** az ikonsáv mellett nyílik meg az aktív kategóriához tartozó **egyoszlopos függőleges `[Ikon] [Szöveg]` listával** és közvetlen eszköz-, ecset-, tükör-, kitöltés- és exportvezérlőkkel.
+    * **Egyetlen letisztult Linear morzsa-fejléc (`44px`):** a `Knit Workshop / <Minta neve> · <oszlop>×<sor> · <cm>` útvonallal (a névre kattintva nyílik a Mintáim, a méretre kattintva a Vászon és export), hiba-/lebegőszál jelvénnyel, Visszavonás/Újra, Nagyítás/Illesztés, mélyített `Rács | Kötött` váltóval, `A/B` fonalbetűkkel, Zen móddal, **Ellenőrzés** gombbal, `Ctrl+K` Parancspalettával, **Műveletek** menüvel és **Kötés móddal**.
+    * **Tükörszimmetrikus jobb oldali Szemjelek sziget (`52px` sáv vagy `228–240px` nyitva):** zártan kompakt jelcsík, kinyitva **egyoszlopos függőleges lista**, ahol bal oldalon áll a közérthető szemnév, jobb oldalon pedig a jelkocka (`yo`/`kfb` rövidítéskódok nélkül).
+  * **Tablet (`768px–1023px`):** a legszélső bal **ikonsávot** és a nyitható **bal kategória-listát** használja, jobb oldalon pedig egy `52px`-es **tabletes gyors-sávval** (`Visszavonás/Újra`, `Szemjelek` lap, `Fonal` lap, `Ellenőrzés` ablak, `Rács/Kötött`, `Illesztés`, `Zen`) és oldalról/alulról nyíló érintéses panelekkel.
+  * **Telefon (`< 768px`):** teljes `dvh` magas, automatikusan képernyőhöz illesztett vászon, kompakt morzsa-fejléc (**Műveletek** menü + **Kötés mód**), alul lebegő szegélymentes kapszulasáv (**MobileBottomDock**) az 5 fő nézet váltásához, **5 áthelyezhető lebegő sziget** (**Eszközök és ecset**, **Szemjelek**, **Fonalak**, **Nézet és nagyítás**, **Ellenőrzés**), közvetlen **1 koppintásos Visszavonás / Újra** kapszula automatikus ütközés- és `16px`-es szélső margóvédelemmel, **kétoszlopos Eszközök felugró** (bal oldali mini kategória-ikonsáv + függőleges `[Ikon] [Szöveg]` lista), valamint lehúzható alsó lapok (köztük a függőleges, tiszta magyar nevű **Szemjelek** listával).
+* **Szegélymentes tónuslépcsők és felső élfény:** a szigetek, kártyák, gombok és beviteli mezők körvonalak nélkül különülnek el lágyított grafit és világos palaszürke lépcsőkkel (`#0F1012` → `#16181D` → `#1B1D24` / `#22252F` sötét módban; `#E9ECF1` → `#F7F8FA` → `#FFFFFF` világos módban), valamint finom felső belső élfénnyel (`inset 0 1px 0`), nyomógombszerű alsó árnyékok nélkül.
+* **Visszafogott 4 színű funkciórendszer és lágyított törtfehér szöveg:** az alapértelmezett gombok és elemek higgadt semleges tónusban maradnak; a négy funkcionális szín csak a lényegi kijelölést és visszajelzést emeli ki (`#86BCBD` rajzolás és szemek, `#A4CE8B` kötés és ellenőrzés, `#F7E49B` minták és export, `#FF746C` törlés és szemszám-hibák), sötét módban vakításmentes `#EEF0F4` szöveggel.
+* **Zen mód (`Tab`):** elrejti a bal ikonsávot, kategória-oszlopot, jobb szemjeleket, tabletes sávot és lebegő szigeteket, így a minta teljes képernyőt kap.
 
 ### Főbb funkciók
 
 #### 1. Mintatervező munkaterület (`Tervező`)
 * **Kétféle nézet:** klasszikus szimbólumos **Rács nézet** (5-ös és 10-es segédvonalakkal, páratlan/páros haladási irányjelzőkkel) és kötéspróba-arányos **Kötött nézet**.
 * **Színvak-barát fonaljelölés (`A/B`):** opcionálisan megjeleníti a fonal betűjelét (`A–L`) közvetlenül a rácscellákban.
-* **Rajzeszközök (Bal sáv):** Ecset (`P`), Radír (`E`), Nincs szem / sraffozott kihagyás (`N`), Kitöltés (`F`), Vonal (`L`), Téglalap (`R`), Pipetta (`I` vagy `Alt` nyomva tartva), Kijelölés (`S`) és Kéz / mozgatás (`H` vagy `Space` nyomva tartva).
-* **Ecsetmódok és szimmetria:** festés **Fonal + szem**, **Csak fonal** vagy **Csak szem** módban, vízszintes és függőleges tükörtengelyekkel és élő segédvonalakkal — elérhető a nyitott bal sávban, a zárt ikonsávokon és a felső **Menü** lenyílóban is.
+* **Rajzeszközök (Bal kategória-oszlop / Mobilos Eszközök felugró):** Ceruza (`P`), Radír (`E`), Kihagyott szem / sraffozás (`N`), Kitöltés (`F`), Vonal (`L`), Téglalap (`R`), Színmintavétel (`I` vagy `Alt` nyomva tartva), Kijelölés (`S`) és Kéz / mozgatás (`H` vagy `Space` nyomva tartva).
+* **Ecsetmódok és szimmetria:** festés **Fonal és szem**, **Csak fonal** vagy **Csak szem** módban, vízszintes és függőleges tükörtengelyekkel és élő segédvonalakkal — elérhető az **Ecset és tükör** bal kategóriában, a tabletes/mobilos felugróban és a felső **Műveletek** menüben.
 * **Fonalpaletta:** legfeljebb 12 fonal (`A–L`) kör alakú színválasztóval, élő szemszámlálóval és százalékos/méter/gramm becsléssel.
-* **Önálló Szemjelek oszlop (Jobb sáv 1):** alapértelmezés szerint egykattintásos jelrácsos ikonsávként indul az alján rögzített **Saját szemjel hozzáadása** gombbal, kinyitva pedig kétoszlopos rácsban kínálja mind a 13 beépített szemjelet (`k`, `p`, `yo`, `k2tog`, `skp`, `ssk`, `kfb`, `m1`, `sl`, `k3tog`, `cdd`, `c4f`, `c4b`) és a külön modális ablakban felvehető egyedi felhasználói szemeket (`felhasznál` / `létrehoz` szemszámokkal). A 4-szemes csavarások (`c4f`, `c4b`) tisztán átívelnek a szomszédos cellákon.
-* **Kijelölés és átalakítások:** másolás, kivágás, beillesztés, kitöltés, törlés, vízszintes és függőleges tükrözés (a dőlésirányú fogyasztások és csavarások automatikus cseréjével: `k2tog ↔ skp/ssk`, `c4f ↔ c4b`), valamint Undo/Redo előzmény — keskeny kijelzőn egysoros, vízszintesen görgethető érintésbarát sávban.
-* **Kitöltő generátorok és motívum-bélyegzők (`Kitöltés és bélyegzők` fiók):**
-  * Beépített tyúkláb, vízszintes/függőleges csíkok, sakktábla, cikkcakk és rombusz generátorok.
+* **Önálló Szemjelek sziget (Jobb panel / Érintéses lap):** zártan kompakt jelrács az alján rögzített **Saját szemjel hozzáadása** gombbal, kinyitva pedig letisztult egyoszlopos listában (`[Szöveg balra] [Jelkocka jobbra]`) kínálja mind a 13 beépített szemjelet (sima, fordított, ráhajtás, dőlésirányú fogyasztások, szaporítások, átemelés, dupla fogyasztás, 4-szemes csavarások), valamint az egyedi felhasználói szemeket (`felhasznál` / `létrehoz` szemszámokkal).
+* **Kijelölés és átalakítások:** másolás, kivágás, beillesztés, kitöltés, törlés, vízszintes és függőleges tükrözés (a dőlésirányú fogyasztások és csavarások automatikus cseréjével), valamint Undo/Redo előzmény — keskeny kijelzőn egysoros, vízszintesen görgethető érintésbarát sávban.
+* **Kitöltő generátorok és motívum-bélyegzők (`Kitöltések és motívumok` kategória és fiók):**
+  * Beépített tyúkláb, vízszintes/függőleges csíkok, sakktábla, cikkcakk és rombusz generátorok közvetlenül a bal kategória-listából vagy fiókból.
   * Tetszőleges kijelölés mentése újrahasználható motívum-bélyegzőként, egérnél élő áttetsző előnézettel, érintőképernyőn közvetlen koppintásos vagy kurzorhoz történő letétellel.
 * **Parancspaletta (`Ctrl/Cmd + K`), kurzor-HUD és érintési nagyító:** kereshető gyorsparancs-indító, élő sor/szem koordináta-kijelző egér mellett, valamint az ujjhegy felett megjelenő **érintési nagyító** rajzolás közben érintőeszközökön.
 
-#### 2. Jobb oldali vizsgálópanel (Jobb sáv 2)
-* **Kompakt zárt ikonsáv (`60px`):** megjeleníti az élő állapotszimbólumot, az **Élő szöveg / Ellenőrzés / Jelmagyarázat** közvetlen ugróikonjait, a kattintható **Tükör (vízszintes/függőleges)** és **Ecsetmód** állapotikonokat, valamint az alján rögzített **Rácsszerkesztő** indítóikont.
-* **Egysoros állapotcsík:** kinyitva egy pillantásra összegzi a szemszám-hibákat, a hosszú lebegőszál-figyelmeztetéseket, a rács méretét és az aktív sor leírását.
-* **Élő szöveg fül és önálló Rácsszerkesztő ablak:** valós idejű szöveges sorleírások a rácshoz szinkronizálva; bármely sorra kattintva odaugrik a kurzor, másolható vagy `.txt` fájlként exportálható, a rögzített láblécből, a felső **Menü**ből vagy a parancspalettából megnyitható külön **Rácsszerkesztő** ablakból pedig szövegből vissza is szerkeszthető a rácsra.
+#### 2. Felugró Vizsgálóablak (`Ellenőrzés` modális ablak)
+* **Központi, elmosott hátterű felugró ablak:** a felső sáv **Ellenőrzés** gombjáról, a tabletes jobb sávról, a mobilos **Ellenőrzés** lebegő gombjáról vagy a fejléc hiba-/lebegőszál-jelvényéről nyílik meg — rajzolás közben sem foglalja el a vászon melletti helyet.
+* **Egysoros állapotösszegző:** egy pillantásra mutatja a szemszám-hibákat (kattintható sor-ugró gombokkal), a hosszú lebegőszál-figyelmeztetéseket, a rács méretét centiméterben is és az aktív sor leírását.
+* **Élő szöveg fül és önálló Rácsszerkesztő ablak:** valós idejű szöveges sorleírások a rácshoz szinkronizálva; bármely sorra kattintva odaugrik a kurzor, másolható vagy `.txt` fájlként exportálható, a **Műveletek** menüből, a vizsgálóból vagy a parancspalettából megnyitható külön **Rácsszerkesztő** ablakból pedig szövegből vissza is szerkeszthető a rácsra.
 * **Ellenőrzés fül:** soronkénti szemszám-egyensúly táblázat (`felhasznál` és `lesz`), állítható lebegőszál-korlát (`3–20` szem) és többszínű sor figyelmeztetések.
 * **Jelmagyarázat fül és Kiemelő jelölő:** listázza a fonalhasználatot és a használt szemjeleket; bármely fonal- vagy szemsorra kattintva kiemeli az érintett cellákat a rácson, a többit pedig elhalványítja.
 
 #### 3. Kézmentes Kötés mód (`Kötés mód`)
-* **Szerkesztési zár:** megakadályozza a véletlen belerajzolást kötés közben.
+* **Szerkesztési zár:** megakadályozza a véletlen belerajzolást kötés közben, és elrejti a tervezőpaneleket a zavartalan kötéshez.
 * **Haladáskövetés és sorhalványítás:** kiemeli az aktív sort, opcionálisan elhalványítja az alatta lévő kész sorokat, és teljes haladási sávot mutat.
 * **Interaktív lépésblokkok és koppintásos léptetés:** az aktív sort kipipálható lépésekre bontja, a sorleírási sáv megérintésével pedig a következő sorra lép.
 * **Ismétlési ciklusszámláló:** külön másodlagos számláló a minden `N.` sorban ismétlődő formázások és csavarások követéséhez.
 * **Képernyő ébren tartása (`Wake Lock`):** támogatott böngészőkben megakadályozza a kijelző elalvását kötés közben.
 
-#### 4. Minta beállítás, képimport és export (`Minta, méret és export` fiók)
+#### 4. Minta beállítás, képimport és export (`Vászon és export` kategória és fiók)
 * **Minta és kötéspróba:** minta nevének szerkesztése, `10 cm`-re eső szem- és sorszám, síkban vagy körben kötés mód, valamint élő `1× / 2× / 3×` kötött ismétlés-előnézet.
-* **4 irányú vászonbővítés és méretezés:** sorok és oszlopok hozzáadása/elvétele mind a négy irányban (**Felül**, **Alul**, **Balra**, **Jobbra**) közvetlenül a rajzvászon négy szélén lévő `+/−` gombokkal, a mobil Nézet menüben, a méretfiókokban és a parancspalettában; méretezés `2–300` szem és `2–400` sor között, egygombos (visszavonható) minta-törlés, körbeforduló eltolás négy irányba és sornyújtás.
+* **4 irányú vászonbővítés és méretezés:** sorok és oszlopok hozzáadása/elvétele mind a négy irányban (**Felül**, **Alul**, **Balra**, **Jobbra**) közvetlenül a rajzvászon négy szélén lévő `+/−` gombokkal, a **Vászon és export** bal kategóriában, a mobil Nézet gombnál és a parancspalettában; méretezés `2–300` szem és `2–400` sor között, visszavonható minta-törlés (`Műveletek → Üres vászon`), körbeforduló eltolás négy irányba és sornyújtás.
 * **Képimportáló:** PNG, JPEG, WebP vagy GIF képek kötéspróba-arányos átméretezése Median-Cut színkvantálással, fényerő-, kontraszt-, dithering- és átlátszóság-kezeléssel.
 * **Export formátumok:** színes **PNG**, színes vagy monokróm **SVG**, nyomtatható **PDF** (színes, fonalbetűs monokróm, valamint többoldalas **A4 poszter** bontás), szöveges leírás (`.txt`) és hordozható `.knit` projektfájlok. Minden export sötét módban is tiszta fehér papírprofilt használ.
-* **Mintakönyvtár:** helyben tárolt minták létrehozása, duplikálása, importálása, exportálása és törlése.
+* **Mintakönyvtár:** helyben tárolt minták létrehozása, duplikálása, importálása, exportálása és törlése a **Mintáim** gombból (bal ikonsáv alja / mobilos Műveletek menü).
 
 #### 5. Kiegészítő eszközök
 * **Számítások:** centiméter–szemszám kötéspróba-átváltó, egyenletes szaporítás/fogyasztás-elosztó, kötőtű-méret táblázat (`mm / US / UK`) és fonalvastagsági útmutató.
 * **Sablonok:** méretezett ruhadarab-kiindulások (kereknyakú pulóver, ujja, sapka, zokni, raglán) pipálható lépéslistával és a tervezőben lévő minta illeszkedés-ellenőrzésével.
 * **Projektek:** több független számlálót és szabad jegyzeteket támogató helyi projektkövető.
-* **Útmutató:** teljesen kezdőknek szóló, lépésről lépésre felépített képes-szöveges bevezető, kereshető kötésrövidítés-szótár és önálló sor szemszám-ellenőrző.
+* **Útmutató:** teljesen kezdőknek szóló, lépésről lépésre felépített bevezető, kereshető kötésrövidítés-szótár és önálló sor szemszám-ellenőrző.
 
 ### Billentyűparancsok
 
@@ -244,13 +248,13 @@ Böngészőben futó, offline képes kötésminta-tervező és kötészeti segé
 ├── src/
 │   ├── core.ts                    # Típusok, EN/HU fordítások, validáció, helyi tárolás
 │   ├── knitEngine.ts              # Szemelemzés, vászonrajzoló, PNG/SVG/PDF export, képimport
-│   ├── ui.tsx                     # Újrahasználható stúdió UI-elemek és PWA hookok
-│   ├── FloatingIslands.tsx        # Mobilos lebegő szigetek és lehúzható érintéses fiókok
-│   ├── DesignerWorkspace.tsx      # Tervező munkaterület, tabletes sávok, fiókok, könyvtár, parancspaletta
-│   ├── ToolsViews.tsx             # Számítások, sablonok, projektek, szótár nézetek
-│   ├── App.tsx                    # Fő keretrendszer, témaváltó, navigáció
+│   ├── ui.tsx                     # AppOuterRail, LinearTopHeader, MobileBottomDock, szegélymentes UI és PWA hookok
+│   ├── FloatingIslands.tsx        # Mobilos lebegő szigetek, 2 oszlopos Eszközök felugró, függőleges érintéses fiókok
+│   ├── DesignerWorkspace.tsx      # Morzsa-fejléces munkaterület, 1 oszlopos kategória- és szemjel-panelek, felugró Ellenőrzés
+│   ├── ToolsViews.tsx             # Számítások, sablonok, projektek, szótár és útmutató nézetek
+│   ├── App.tsx                    # Fő Discord ikonsáv + sziget elrendezés, téma- és nyelvszinkron
 │   ├── main.tsx                   # Alkalmazás belépési pont és offline regisztráció
-│   └── index.css                  # Központi színtokenek, tipográfia és pontrácsos stílusok
+│   └── index.css                  # Háromszintű grafit/pala színtokenek, élfény, 4 funkciószín és tipográfia
 ├── LICENSE                        # GNU General Public License v3.0
 ├── index.html
 ├── package.json

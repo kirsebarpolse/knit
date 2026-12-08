@@ -1,31 +1,26 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  AlignLeft,
   ArrowUpRight,
-  Bookmark,
-  Check,
   ChevronRight,
   ClipboardCheck,
   Command,
-  Copy,
   Eye,
-  FileCode2,
   FlipHorizontal2,
   FlipVertical2,
   Grid3x3,
   Layers,
   Maximize2,
   Minimize2,
-  Moon,
+  PaintBucket,
   Palette,
   PenTool,
   Plus,
   PlusCircle,
   Redo2,
   RotateCcw,
+  Settings,
   SlidersHorizontal,
-  Sun,
   Trash2,
   Type,
   Undo2,
@@ -42,8 +37,8 @@ import type {
   ViewMode,
 } from './core';
 import { DEFAULT_PALETTE, tFor } from './core';
-import { YARN_LETTERS, analyzePattern, contrastInk, formatDimensionsCm, safeFilename, triggerBlobDownload } from './knitEngine';
-import { Alert, Button, Input, SegmentedControl, TableWrap, ToggleButton, cn } from './ui';
+import { YARN_LETTERS, analyzePattern, contrastInk } from './knitEngine';
+import { Button, FN_PRIMARY_CLASS, FN_SOFT_CLASS, ListRowButton, SegmentedControl, ToggleButton, cn, type UiFn } from './ui';
 
 /* ==========================================================================
    Knit Workshop — Responsive Touch Studio
@@ -60,7 +55,7 @@ export type IslandId =
   | 'viewZoom'
   | 'inspector';
 
-export type SheetId = 'stitches' | 'yarn' | 'inspector';
+export type SheetId = 'stitches' | 'yarn';
 
 interface IslandPos {
   x: number;
@@ -68,22 +63,23 @@ interface IslandPos {
 }
 
 const STORAGE_KEY = 'kw-mobile-islands-v3';
-const BTN_SIZE = 46;
+const BTN_W = 50;
+const BTN_H = 50;
 const HISTORY_W = 92;
 const BTN_GAP = 10;
 const EDGE_SAFE_X = 16; // Keep clear of iOS / Android system edge-swipe back zone
 
 function getIslandWidth(id: IslandId): number {
-  return id === 'history' ? HISTORY_W : BTN_SIZE;
+  return id === 'history' ? HISTORY_W : BTN_W;
 }
 
 function getSafeViewportBounds(id: IslandId, vw: number, vh: number) {
   const w = getIslandWidth(id);
   const minX = EDGE_SAFE_X;
   const maxX = Math.max(minX, vw - w - EDGE_SAFE_X);
-  const minY = 98;
-  const bottomBarH = vw < 768 ? 64 : 12;
-  const maxY = Math.max(minY, vh - bottomBarH - BTN_SIZE - 8);
+  const minY = 60;
+  const bottomBarH = vw < 768 ? 74 : 12;
+  const maxY = Math.max(minY, vh - bottomBarH - BTN_H - 8);
   return { minX, maxX, minY, maxY };
 }
 
@@ -98,7 +94,7 @@ function clampPos(id: IslandId, pos: IslandPos, vw: number, vh: number): IslandP
 function islandsOverlap(aId: IslandId, a: IslandPos, bId: IslandId, b: IslandPos): boolean {
   const aw = getIslandWidth(aId);
   const bw = getIslandWidth(bId);
-  return a.x < b.x + bw + 4 && a.x + aw + 4 > b.x && a.y < b.y + BTN_SIZE + 4 && a.y + BTN_SIZE + 4 > b.y;
+  return a.x < b.x + bw + 4 && a.x + aw + 4 > b.x && a.y < b.y + BTN_H + 4 && a.y + BTN_H + 4 > b.y;
 }
 
 function buildDefaultPositions(vw: number, vh: number): Record<IslandId, IslandPos> {
@@ -106,30 +102,30 @@ function buildDefaultPositions(vw: number, vh: number): Record<IslandId, IslandP
   const rightBtnBounds = getSafeViewportBounds('inspector', vw, vh);
   const rightHistBounds = getSafeViewportBounds('history', vw, vh);
   const availH = leftBounds.maxY - leftBounds.minY;
-  const step = Math.min(BTN_SIZE + BTN_GAP, Math.max(BTN_SIZE + 4, Math.floor(availH / 2)));
+  const step = Math.min(BTN_H + BTN_GAP, Math.max(BTN_H + 4, Math.floor(availH / 2)));
 
   // If viewport is too short for 3 stacked rows without overlapping, fan islands cleanly horizontally at bottom corners
-  if (availH < BTN_SIZE * 2 + 8) {
+  if (availH < BTN_H * 2 + 8) {
     const hGap = 6;
     const bottomY = leftBounds.maxY;
-    const upperY = Math.max(leftBounds.minY, bottomY - BTN_SIZE - 6);
-    const useSingleRow = availH < BTN_SIZE + 6;
+    const upperY = Math.max(leftBounds.minY, bottomY - BTN_H - 6);
+    const useSingleRow = availH < BTN_H + 6;
     if (useSingleRow) {
       return {
         tools: clampPos('tools', { x: EDGE_SAFE_X, y: bottomY }, vw, vh),
-        stitches: clampPos('stitches', { x: EDGE_SAFE_X + BTN_SIZE + hGap, y: bottomY }, vw, vh),
-        yarn: clampPos('yarn', { x: EDGE_SAFE_X + (BTN_SIZE + hGap) * 2, y: bottomY }, vw, vh),
+        stitches: clampPos('stitches', { x: EDGE_SAFE_X + BTN_W + hGap, y: bottomY }, vw, vh),
+        yarn: clampPos('yarn', { x: EDGE_SAFE_X + (BTN_W + hGap) * 2, y: bottomY }, vw, vh),
         inspector: clampPos('inspector', { x: rightBtnBounds.maxX, y: bottomY }, vw, vh),
-        viewZoom: clampPos('viewZoom', { x: rightBtnBounds.maxX - BTN_SIZE - hGap, y: bottomY }, vw, vh),
-        history: clampPos('history', { x: rightHistBounds.maxX, y: Math.max(leftBounds.minY, bottomY - BTN_SIZE - 4) }, vw, vh),
+        viewZoom: clampPos('viewZoom', { x: rightBtnBounds.maxX - BTN_W - hGap, y: bottomY }, vw, vh),
+        history: clampPos('history', { x: rightHistBounds.maxX, y: Math.max(leftBounds.minY, bottomY - BTN_H - 4) }, vw, vh),
       };
     }
     return {
       tools: clampPos('tools', { x: EDGE_SAFE_X, y: upperY }, vw, vh),
       stitches: clampPos('stitches', { x: EDGE_SAFE_X, y: bottomY }, vw, vh),
-      yarn: clampPos('yarn', { x: EDGE_SAFE_X + BTN_SIZE + hGap, y: bottomY }, vw, vh),
+      yarn: clampPos('yarn', { x: EDGE_SAFE_X + BTN_W + hGap, y: bottomY }, vw, vh),
       history: clampPos('history', { x: rightHistBounds.maxX, y: upperY }, vw, vh),
-      viewZoom: clampPos('viewZoom', { x: rightBtnBounds.maxX - BTN_SIZE - hGap, y: bottomY }, vw, vh),
+      viewZoom: clampPos('viewZoom', { x: rightBtnBounds.maxX - BTN_W - hGap, y: bottomY }, vw, vh),
       inspector: clampPos('inspector', { x: rightBtnBounds.maxX, y: bottomY }, vw, vh),
     };
   }
@@ -189,9 +185,6 @@ export interface MobileFloatingStudioProps {
   onChangeDoc: (next: KnitDocument) => void;
   pushUndo: (d: KnitDocument) => void;
   lang: Lang;
-  onToggleLang: () => void;
-  theme: 'light' | 'dark';
-  onToggleTheme: () => void;
   zenMode: boolean;
   onToggleZen: () => void;
   stylusOnly: boolean;
@@ -228,27 +221,13 @@ export interface MobileFloatingStudioProps {
   view: ViewMode;
   setView: (v: ViewMode) => void;
   analysis: ReturnType<typeof analyzePattern>;
-  activeCursorRow: number;
-  activeLiveRow?: { rowNum: number; tag: string; text: string };
-  activeRowAnalysis?: { status: string; message: string; uses: number; made: number };
-  livePatternRows: Array<{ rowNum: number; text: string }>;
-  mismatchSet: Set<number>;
-  fullLiveText: string;
-  floatLimit: number;
-  setFloatLimit: (n: number) => void;
-  usedLegendStitches: StitchInfo[];
-  rightTab: 'live' | 'checks' | 'legend';
-  setRightTab: (tab: 'live' | 'checks' | 'legend') => void;
-  onJumpToRow: (rowNum: number) => void;
+  inspectorOpen: boolean;
+  onOpenInspector: () => void;
   onOpenCustomStitch: () => void;
-  onOpenGridEditor: () => void;
-  onOpenDrawer: (drawer: 'fills' | 'pattern') => void;
   onOpenCommandPalette: () => void;
-  onClearPattern: () => void;
-  onEdgeRow: (edge: 'top' | 'bottom', op: 'add' | 'remove') => void;
-  onEdgeCol: (edge: 'left' | 'right', op: 'add' | 'remove') => void;
+  onOpenFills?: () => void;
+  onOpenCanvasDrawer?: () => void;
   setStatusMsg: (msg: string) => void;
-  resetSignal: number;
   activeSheet: SheetId | null;
   setActiveSheet: React.Dispatch<React.SetStateAction<SheetId | null>>;
 }
@@ -269,26 +248,7 @@ export const TouchStudioSheet: React.FC<
     | 'yarnStats'
     | 'showYarnLetters'
     | 'onToggleYarnLetters'
-    | 'highlightYarn'
-    | 'setHighlightYarn'
-    | 'highlightSym'
-    | 'setHighlightSym'
-    | 'analysis'
-    | 'activeCursorRow'
-    | 'activeLiveRow'
-    | 'activeRowAnalysis'
-    | 'livePatternRows'
-    | 'mismatchSet'
-    | 'fullLiveText'
-    | 'floatLimit'
-    | 'setFloatLimit'
-    | 'usedLegendStitches'
-    | 'rightTab'
-    | 'setRightTab'
-    | 'onJumpToRow'
     | 'onOpenCustomStitch'
-    | 'onOpenGridEditor'
-    | 'setStatusMsg'
   > & {
     sheet: SheetId | null;
     onClose: () => void;
@@ -309,26 +269,7 @@ export const TouchStudioSheet: React.FC<
   yarnStats,
   showYarnLetters,
   onToggleYarnLetters,
-  highlightYarn,
-  setHighlightYarn,
-  highlightSym,
-  setHighlightSym,
-  analysis,
-  activeCursorRow,
-  activeLiveRow,
-  activeRowAnalysis,
-  livePatternRows,
-  mismatchSet,
-  fullLiveText,
-  floatLimit,
-  setFloatLimit,
-  usedLegendStitches,
-  rightTab,
-  setRightTab,
-  onJumpToRow,
   onOpenCustomStitch,
-  onOpenGridEditor,
-  setStatusMsg,
 }) => {
   const t = tFor(lang);
   const [dragY, setDragY] = useState(0);
@@ -351,15 +292,7 @@ export const TouchStudioSheet: React.FC<
 
   if (!sheet) return null;
 
-  const activeStitch = allStitches[curSym] ?? allStitches[0];
-  const hasHealthError = analysis.mismatchRows.length > 0;
-  const hasHealthWarn = analysis.floatRows.length > 0;
-  const sheetTitle =
-    sheet === 'stitches'
-      ? t.panels.symbols
-      : sheet === 'yarn'
-      ? t.panels.yarns
-      : t.toolbar.rightPanel;
+  const sheetTitle = sheet === 'stitches' ? t.panels.symbols : t.panels.yarns;
 
   const onSwipeDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (window.innerWidth >= 640) return;
@@ -415,7 +348,7 @@ export const TouchStudioSheet: React.FC<
             ? { transform: `translateY(${dragY}px)`, transition: 'none' }
             : { transition: 'transform 180ms cubic-bezier(0.16, 1, 0.3, 1)' }
         }
-        className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:left-auto sm:right-0 sm:w-full sm:max-w-md z-[var(--kw-z-modal)] bg-surface border-t sm:border-t-0 sm:border-l border-line-strong rounded-t-[10px] sm:rounded-none shadow-kw-lg flex flex-col max-h-[82dvh] sm:max-h-none pb-safe"
+        className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:left-auto sm:right-0 sm:w-full sm:max-w-md z-[var(--kw-z-modal)] border-0 bg-surface rounded-t-kw-lg sm:rounded-none sm:rounded-l-kw-lg shadow-[var(--kw-island-light),var(--kw-shadow-lg)] flex flex-col max-h-[82dvh] sm:max-h-none pb-safe"
       >
         {/* Swipe-Dismissible Grab Handle & Header (< sm) */}
         <div
@@ -426,21 +359,11 @@ export const TouchStudioSheet: React.FC<
           className="shrink-0 touch-none sm:touch-auto select-none"
         >
           <div className="sm:hidden pt-2.5 pb-1 flex justify-center cursor-grab active:cursor-grabbing">
-            <span className="w-10 h-1.5 rounded-full bg-line-strong" aria-hidden="true" />
+            <span className="w-10 h-1.5 rounded-full bg-ink-muted/35" aria-hidden="true" />
           </div>
 
-          <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-line">
-            <div className="flex items-center gap-2 min-w-0">
-              <h2 className="font-display text-sm font-semibold text-ink truncate">{sheetTitle}</h2>
-              {sheet === 'stitches' && (
-                <span className="font-mono text-xs text-ink-muted shrink-0">{activeStitch?.code ?? 'k'}</span>
-              )}
-              {sheet === 'inspector' && (
-                <span className="font-mono text-xs text-ink-muted tabular-nums shrink-0">
-                  {doc.cols} × {doc.rows}
-                </span>
-              )}
-            </div>
+          <div className="flex items-center justify-between gap-3 px-4 py-3">
+            <h2 className="font-display text-sm font-semibold text-ink truncate">{sheetTitle}</h2>
             <Button variant="ghost" size="sm" onClick={onClose} className="min-h-[38px]">
               <X className="w-4 h-4" />
               <span>{lang === 'hu' ? 'Bezárás' : 'Close'}</span>
@@ -448,11 +371,16 @@ export const TouchStudioSheet: React.FC<
           </div>
         </div>
 
-        {/* SHEET 1: STITCH SYMBOLS */}
+        {/* SHEET 1: STITCH SYMBOLS (1-Column Vertical List [Label] [Glyph], NO yo/kfb codes) */}
         {sheet === 'stitches' && (
           <>
-            <div className="flex-1 min-h-0 overflow-y-auto p-3.5">
-              <div className="grid grid-cols-2 gap-1.5">
+            <div className="flex-1 min-h-0 overflow-y-auto px-3.5 pb-3 space-y-2">
+              <p className="text-xs text-ink-muted leading-snug text-right">
+                {lang === 'hu'
+                  ? 'Ha csak színt festesz, sima szem lesz.'
+                  : 'Color-only cells represent plain knit.'}
+              </p>
+              <div className="flex flex-col gap-1">
                 {allStitches.map((st) => {
                   const active = curSym === st.idx;
                   const shortTitle = (lang === 'hu' ? st.titleHu : st.titleEn).split('(')[0].trim();
@@ -467,51 +395,42 @@ export const TouchStudioSheet: React.FC<
                         onClose();
                       }}
                       className={cn(
-                        'flex items-center gap-2.5 min-h-[44px] rounded-kw-sm border-0 px-2 py-1.5 text-left cursor-pointer active:translate-y-[1px]',
+                        'w-full flex items-center justify-end gap-3 min-h-[44px] rounded-kw-sm border-0 px-3 py-1.5 text-right cursor-pointer transition-colors',
                         active
-                          ? 'bg-accent text-accent-fg font-semibold shadow-[var(--kw-btn-shadow-primary)]'
-                          : 'bg-surface-subtle/80 text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)]'
+                          ? 'bg-surface-hover text-ink font-semibold shadow-[var(--kw-btn-shadow)]'
+                          : 'bg-surface-recessed/80 text-ink-secondary hover:bg-surface-hover hover:text-ink'
                       )}
                     >
+                      <span className="min-w-0 flex-1 text-[13px] truncate text-right">{shortTitle}</span>
                       <span
                         className={cn(
-                          'w-7 h-7 rounded-[3px] flex items-center justify-center font-semibold text-sm shrink-0',
-                          active ? 'bg-white/20 dark:bg-black/20' : 'bg-surface'
+                          'w-7 h-7 rounded-[4px] flex items-center justify-center font-semibold text-sm shrink-0',
+                          active ? 'bg-fn-draw text-fn-draw-fg' : 'bg-surface text-ink'
                         )}
                       >
                         {st.glyph}
-                      </span>
-                      <span className="min-w-0 flex-1 leading-tight">
-                        <span className="block text-xs font-medium truncate">{shortTitle}</span>
-                        <span
-                          className={cn(
-                            'block font-mono text-[10px] truncate',
-                            active ? 'text-accent-fg/75' : 'text-ink-muted'
-                          )}
-                        >
-                          {st.code}
-                        </span>
                       </span>
                     </button>
                   );
                 })}
               </div>
             </div>
-            <div className="shrink-0 bg-surface px-3 pt-2 pb-3">
-              <button
-                type="button"
+            <div className="shrink-0 bg-surface px-3.5 pt-2 pb-3">
+              <ListRowButton
+                density="touch"
+                fn="draw"
                 onClick={() => {
                   onClose();
                   onOpenCustomStitch();
                 }}
-                className="w-full flex items-center justify-between gap-2 min-h-[44px] px-3 py-2 rounded-kw-sm border-0 bg-surface-subtle/90 hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] text-xs font-semibold text-ink cursor-pointer"
+                className="justify-between font-semibold"
               >
-                <span className="flex items-center gap-2 min-w-0">
-                  <PlusCircle className="w-4 h-4 shrink-0 text-ink-muted" />
-                  <span className="truncate">{t.panels.addCustomStitch}</span>
-                </span>
                 <ArrowUpRight className="w-4 h-4 shrink-0 text-ink-muted" />
-              </button>
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="truncate">{t.panels.addCustomStitch}</span>
+                  <PlusCircle className="w-4 h-4 shrink-0 text-fn-draw-ink" />
+                </span>
+              </ListRowButton>
             </div>
           </>
         )}
@@ -519,10 +438,16 @@ export const TouchStudioSheet: React.FC<
         {/* SHEET 2: YARN PALETTE AND A/B LETTERS */}
         {sheet === 'yarn' && (
           <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3">
+            <p className="text-xs text-ink-muted leading-snug">
+              {lang === 'hu'
+                ? 'Válaszd ki az aktív fonalat a rajzoláshoz, vagy koppints a jobb oldali színnégyzetre a módosításhoz.'
+                : 'Tap a yarn to paint with it, or tap its color square on the right to change its shade.'}
+            </p>
             <div className="flex items-center justify-between gap-2 pb-1">
               <Button
                 variant={showYarnLetters ? 'primary' : 'secondary'}
                 size="sm"
+                fn="canvas"
                 aria-pressed={showYarnLetters}
                 onClick={onToggleYarnLetters}
                 className="min-h-[44px]"
@@ -534,6 +459,7 @@ export const TouchStudioSheet: React.FC<
                 <Button
                   variant="secondary"
                   size="sm"
+                  fn="draw"
                   onClick={() => {
                     pushUndo(doc);
                     const nextCol = DEFAULT_PALETTE.find((c) => !doc.pal.includes(c)) || DEFAULT_PALETTE[0];
@@ -555,8 +481,10 @@ export const TouchStudioSheet: React.FC<
                   <div
                     key={`sh-y-${idx}`}
                     className={cn(
-                      'flex items-center justify-between gap-2 rounded-kw-sm border px-2.5 py-2 transition-colors',
-                      active ? 'border-accent-line bg-accent-soft' : 'border-line bg-surface-subtle/60'
+                      'flex items-center justify-between gap-2 rounded-kw-sm border-0 px-2.5 py-2 transition-colors',
+                      active
+                        ? 'bg-surface-hover shadow-[inset_0_0_0_1px_var(--kw-fn-draw)]'
+                        : 'bg-surface-recessed'
                     )}
                   >
                     <button
@@ -570,7 +498,7 @@ export const TouchStudioSheet: React.FC<
                       className="flex-1 flex items-center gap-3 min-h-[44px] text-left cursor-pointer"
                     >
                       <span
-                        className="w-7 h-7 rounded-full border border-line-strong flex items-center justify-center font-mono text-xs font-bold shrink-0"
+                        className="w-7 h-7 rounded-full shadow-[inset_0_0_0_1px_rgba(128,134,148,0.4)] flex items-center justify-center font-mono text-xs font-bold shrink-0"
                         style={{ backgroundColor: hex, color: contrastInk(hex) }}
                       >
                         {YARN_LETTERS[idx]}
@@ -585,7 +513,7 @@ export const TouchStudioSheet: React.FC<
 
                     <label
                       title={lang === 'hu' ? `${YARN_LETTERS[idx]} színe` : `Color ${YARN_LETTERS[idx]}`}
-                      className="relative w-10 h-10 rounded-kw-sm border border-line-strong cursor-pointer shrink-0 overflow-hidden"
+                      className="relative w-10 h-10 rounded-kw-sm shadow-[inset_0_0_0_1px_rgba(128,134,148,0.4)] cursor-pointer shrink-0 overflow-hidden"
                       style={{ backgroundColor: hex }}
                     >
                       <input
@@ -602,8 +530,9 @@ export const TouchStudioSheet: React.FC<
                     </label>
 
                     {doc.pal.length > 1 && st.count === 0 && (
-                      <button
-                        type="button"
+                      <Button
+                        variant="danger"
+                        size="touchIcon"
                         onClick={() => {
                           pushUndo(doc);
                           const nextPal = doc.pal.filter((_, j) => j !== idx);
@@ -611,10 +540,9 @@ export const TouchStudioSheet: React.FC<
                           onChangeDoc({ ...doc, pal: nextPal, grid: nextGrid, updatedAt: Date.now() });
                         }}
                         aria-label={`Remove yarn ${YARN_LETTERS[idx]}`}
-                        className="min-w-[44px] min-h-[44px] rounded-kw-sm border-0 bg-danger-surface hover:bg-danger-surface-hover text-white shadow-[var(--kw-btn-shadow-danger)] active:translate-y-[1px] active:shadow-none flex items-center justify-center cursor-pointer transition-colors"
                       >
                         <Trash2 className="w-4 h-4 text-white" />
-                      </button>
+                      </Button>
                     )}
                   </div>
                 );
@@ -623,357 +551,6 @@ export const TouchStudioSheet: React.FC<
           </div>
         )}
 
-        {/* SHEET 3: STUDIO INSPECTOR */}
-        {sheet === 'inspector' && (
-          <>
-            <div className="shrink-0 space-y-2.5 px-4 pt-3 pb-2">
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => setRightTab('checks')}
-                  className={cn(
-                    'inline-flex items-center gap-1.5 text-xs font-bold rounded-kw-sm px-1.5 py-1 -mx-1.5 cursor-pointer',
-                    hasHealthError ? 'text-danger' : hasHealthWarn ? 'text-warning' : 'text-success'
-                  )}
-                >
-                  {hasHealthError ? (
-                    <>
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                      <span>
-                        {lang === 'hu'
-                          ? `${analysis.mismatchRows.length} szemszám-hiba`
-                          : `${analysis.mismatchRows.length} row count error(s)`}
-                      </span>
-                    </>
-                  ) : hasHealthWarn ? (
-                    <>
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                      <span>
-                        {lang === 'hu'
-                          ? `${analysis.floatRows.length} sorban hosszú szál`
-                          : `${analysis.floatRows.length} long float row(s)`}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <Check className="w-3.5 h-3.5 shrink-0" />
-                      <span>{lang === 'hu' ? 'Minden sor szemszáma rendben' : 'All row stitch counts OK'}</span>
-                    </>
-                  )}
-                </button>
-              </div>
-
-              {activeLiveRow && (
-                <div className="rounded-kw-sm bg-surface-subtle/80 px-2.5 py-2 font-mono text-xs text-ink break-words leading-snug">
-                  <span className="font-semibold mr-1.5">
-                    {lang === 'hu' ? `${activeLiveRow.rowNum}. sor (${activeLiveRow.tag}):` : `R${activeLiveRow.rowNum} (${activeLiveRow.tag}):`}
-                  </span>
-                  <span className="text-ink-secondary">{activeLiveRow.text}</span>
-                </div>
-              )}
-
-              <SegmentedControl className="w-full grid grid-cols-3 gap-0.5">
-                <ToggleButton
-                  layout="seg"
-                  tone="neutral"
-                  pressed={rightTab === 'live'}
-                  onClick={() => setRightTab('live')}
-                  className="min-h-[38px] text-xs"
-                >
-                  <AlignLeft className="w-3.5 h-3.5 mr-1 shrink-0" />
-                  <span className="truncate">{lang === 'hu' ? 'Élő szöveg' : 'Live Text'}</span>
-                </ToggleButton>
-                <ToggleButton
-                  layout="seg"
-                  tone="neutral"
-                  pressed={rightTab === 'checks'}
-                  onClick={() => setRightTab('checks')}
-                  className="min-h-[38px] text-xs"
-                >
-                  <span className="truncate">
-                    {lang === 'hu' ? 'Ellenőrzés' : 'Checks'}
-                    {analysis.mismatchRows.length > 0 ? ` (${analysis.mismatchRows.length})` : ''}
-                  </span>
-                </ToggleButton>
-                <ToggleButton
-                  layout="seg"
-                  tone="neutral"
-                  pressed={rightTab === 'legend'}
-                  onClick={() => setRightTab('legend')}
-                  className="min-h-[38px] text-xs"
-                >
-                  <Bookmark className="w-3.5 h-3.5 mr-1 shrink-0" />
-                  <span className="truncate">{lang === 'hu' ? 'Jelmagyarázat' : 'Legend'}</span>
-                </ToggleButton>
-              </SegmentedControl>
-            </div>
-
-            <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3">
-              {rightTab === 'live' && (
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-ink-secondary">
-                      {lang === 'hu' ? 'Koppints egy sorra az ugráshoz' : 'Tap a row to jump'}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => {
-                          navigator.clipboard?.writeText(fullLiveText).catch(() => {});
-                          setStatusMsg(lang === 'hu' ? 'Szöveges leírás másolva.' : 'Pattern instructions copied.');
-                        }}
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>{lang === 'hu' ? 'Másolás' : 'Copy'}</span>
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() =>
-                          triggerBlobDownload(new Blob([fullLiveText], { type: 'text/plain' }), `${safeFilename(doc.nm)}.txt`)
-                        }
-                      >
-                        TXT
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1 font-mono text-xs">
-                    {livePatternRows.map((item) => {
-                      const isActive = item.rowNum === activeCursorRow;
-                      const rowMismatch = mismatchSet.has(item.rowNum);
-                      return (
-                        <button
-                          key={`sh-lr-${item.rowNum}`}
-                          type="button"
-                          onClick={() => {
-                            onJumpToRow(item.rowNum);
-                            onClose();
-                          }}
-                          className={cn(
-                            'w-full rounded-kw-sm text-left px-2.5 py-2.5 min-h-[44px] flex items-start gap-2 cursor-pointer transition-colors',
-                            isActive ? 'bg-accent-soft font-bold text-ink' : 'bg-surface-subtle/60 hover:bg-surface-hover text-ink-secondary',
-                            rowMismatch && 'text-danger'
-                          )}
-                        >
-                          <span className="shrink-0 font-bold tabular-nums w-10">
-                            {lang === 'hu' ? `${item.rowNum}.` : `R${item.rowNum}`}
-                          </span>
-                          <span className="break-words flex-1">{item.text}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {rightTab === 'checks' && (
-                <div className="space-y-2.5">
-                  {(analysis.mismatchRows.length > 0 || analysis.floatRows.length > 0 || analysis.multiColorRows.length > 0) && (
-                    <Alert
-                      tone={analysis.mismatchRows.length > 0 ? 'danger' : 'warning'}
-                      className="px-3 py-2.5 text-xs space-y-1"
-                    >
-                      {analysis.mismatchRows.length > 0 && (
-                        <div className="font-bold text-danger-fg">
-                          {t.checks.mismatch} {analysis.mismatchRows.join(', ')}
-                        </div>
-                      )}
-                      {analysis.floatRows.length > 0 && (
-                        <div className="text-danger-fg/90">
-                          {t.checks.floatWarn} {analysis.floatRows.slice(0, 8).join(', ')}
-                          {analysis.floatRows.length > 8 ? '…' : ''}
-                        </div>
-                      )}
-                      {analysis.multiColorRows.length > 0 && (
-                        <div className="text-danger-fg/90">
-                          {t.checks.colorWarn} {analysis.multiColorRows.slice(0, 8).join(', ')}
-                          {analysis.multiColorRows.length > 8 ? '…' : ''}
-                        </div>
-                      )}
-                    </Alert>
-                  )}
-
-                  <div className="flex items-center justify-between gap-2 text-xs bg-surface-subtle rounded-kw-sm px-2.5 py-2 tabular-nums">
-                    <div className="font-semibold text-ink">
-                      {activeRowAnalysis ? (
-                        activeRowAnalysis.status === 'mismatch' ? (
-                          <span className="text-danger">{activeRowAnalysis.message}</span>
-                        ) : (
-                          <span>
-                            {lang === 'hu'
-                              ? `${activeCursorRow}. sor: ${activeRowAnalysis.uses} szemből ${activeRowAnalysis.made} lesz`
-                              : `Row ${activeCursorRow}: uses ${activeRowAnalysis.uses}, makes ${activeRowAnalysis.made}`}
-                          </span>
-                        )
-                      ) : (
-                        <span>
-                          {doc.cols} → {doc.cols}
-                        </span>
-                      )}
-                    </div>
-                    <label className="inline-flex items-center gap-1.5 text-ink-secondary font-semibold shrink-0">
-                      <span>{lang === 'hu' ? 'Max szál' : 'Max float'}</span>
-                      <Input
-                        compact
-                        type="number"
-                        min={3}
-                        max={20}
-                        value={floatLimit}
-                        onChange={(e) => setFloatLimit(Math.max(3, Math.min(20, Number(e.target.value) || 5)))}
-                        className="w-14 min-h-[34px] py-1 px-1.5 text-right text-xs tabular-nums"
-                      />
-                    </label>
-                  </div>
-
-                  <TableWrap>
-                    <table className="w-full text-xs tabular-nums">
-                      <thead className="bg-surface-subtle text-ink-secondary sticky top-0">
-                        <tr>
-                          <th className="px-2 py-2 text-left">{lang === 'hu' ? 'Sor' : 'Row'}</th>
-                          <th className="px-2 py-2 text-right">{lang === 'hu' ? 'Indul' : 'Uses'}</th>
-                          <th className="px-2 py-2 text-right">{lang === 'hu' ? 'Lesz' : 'Makes'}</th>
-                          <th className="px-2 py-2 text-right">{lang === 'hu' ? 'Max szál' : 'Float'}</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-line">
-                        {analysis.rows.map((r) => {
-                          const isActive = r.rowNum === activeCursorRow;
-                          return (
-                            <tr
-                              key={`sh-ck-${r.rowNum}`}
-                              onClick={() => {
-                                onJumpToRow(r.rowNum);
-                                onClose();
-                              }}
-                              className={cn(
-                                'cursor-pointer',
-                                r.status === 'mismatch'
-                                  ? 'bg-danger-surface text-danger-fg font-bold'
-                                  : r.maxFloat > floatLimit
-                                  ? 'bg-warning-surface text-warning-fg font-semibold'
-                                  : isActive
-                                  ? 'bg-accent-soft text-ink font-bold'
-                                  : 'hover:bg-surface-hover'
-                              )}
-                            >
-                              <td className="px-2 py-2.5">
-                                {isActive ? '▸ ' : ''}
-                                {r.rowNum}
-                              </td>
-                              <td className="px-2 py-2.5 text-right">{r.uses}</td>
-                              <td className="px-2 py-2.5 text-right">{r.made}</td>
-                              <td className="px-2 py-2.5 text-right">{r.maxFloat || '–'}</td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </TableWrap>
-                </div>
-              )}
-
-              {rightTab === 'legend' && (
-                <div className="space-y-3">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs font-bold text-ink-secondary">
-                      <span>{lang === 'hu' ? 'Fonalak (koppints a kiemeléshez)' : 'Yarns (tap to spotlight)'}</span>
-                      <span className="font-mono tabular-nums">{formatDimensionsCm(doc.cols, doc.rows, doc.gauge)}</span>
-                    </div>
-                    <div className="space-y-1.5">
-                      {doc.pal.map((hex, idx) => {
-                        const st = yarnStats[idx];
-                        const highlighted = highlightYarn === idx;
-                        return (
-                          <button
-                            key={`sh-ly-${idx}`}
-                            type="button"
-                            aria-pressed={highlighted}
-                            onClick={() => setHighlightYarn((prev) => (prev === idx ? null : idx))}
-                            className={cn(
-                              'w-full flex items-center justify-between gap-2 min-h-[44px] rounded-kw-sm border-0 px-2.5 py-2 text-xs cursor-pointer tabular-nums active:translate-y-[1px]',
-                              highlighted
-                                ? 'bg-accent-soft font-semibold text-ink shadow-[var(--kw-btn-shadow)]'
-                                : 'bg-surface-subtle/80 text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)]'
-                            )}
-                          >
-                            <span className="inline-flex items-center gap-2">
-                              <span
-                                className="w-5 h-5 rounded-full border border-line-strong flex items-center justify-center font-mono text-[11px] font-bold"
-                                style={{ backgroundColor: hex, color: contrastInk(hex) }}
-                              >
-                                {YARN_LETTERS[idx]}
-                              </span>
-                              <span className="font-medium">
-                                {lang === 'hu' ? `Fonal ${YARN_LETTERS[idx]}` : `Yarn ${YARN_LETTERS[idx]}`}
-                              </span>
-                            </span>
-                            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-ink-muted">
-                              <span>{st.pct}% · ~{st.meters}m · ~{st.grams}g</span>
-                              <Eye className={cn('w-3.5 h-3.5', highlighted ? 'opacity-100 text-ink' : 'opacity-45')} />
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="pt-3 space-y-1.5">
-                    <div className="text-xs font-semibold text-ink-secondary">
-                      {lang === 'hu' ? 'Használt szemjelek (koppints a kiemeléshez)' : 'Used stitches (tap to spotlight)'}
-                    </div>
-                    <div className="space-y-1">
-                      {usedLegendStitches.map((st) => {
-                        const highlighted = highlightSym === st.idx;
-                        return (
-                          <button
-                            key={`sh-ls-${st.idx}`}
-                            type="button"
-                            aria-pressed={highlighted}
-                            onClick={() => setHighlightSym((prev) => (prev === st.idx ? null : st.idx))}
-                            className={cn(
-                              'w-full flex items-center gap-2 min-h-[44px] rounded-kw-sm border-0 px-2.5 py-1.5 text-left text-xs cursor-pointer active:translate-y-[1px]',
-                              highlighted
-                                ? 'bg-accent-soft font-semibold text-ink shadow-[var(--kw-btn-shadow)]'
-                                : 'bg-surface-subtle/80 text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)]'
-                            )}
-                          >
-                            <span className="w-6 h-6 rounded-[3px] bg-surface flex items-center justify-center font-semibold text-sm shrink-0">
-                              {st.glyph}
-                            </span>
-                            <span className="font-mono font-semibold shrink-0">{st.code}</span>
-                            <span className="text-ink-muted truncate flex-1">
-                              {(lang === 'hu' ? st.titleHu : st.titleEn).split('(')[0].trim()}
-                            </span>
-                            <Eye className={cn('w-3.5 h-3.5 shrink-0', highlighted ? 'opacity-100 text-ink' : 'opacity-45')} />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="shrink-0 bg-surface px-3 pt-2 pb-3">
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenGridEditor();
-                }}
-                className="w-full flex items-center justify-between gap-2 min-h-[44px] px-3 py-2 rounded-kw-sm border-0 bg-surface-subtle/90 hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] text-xs font-semibold text-ink cursor-pointer"
-              >
-                <span className="flex items-center gap-2 min-w-0">
-                  <FileCode2 className="w-4 h-4 shrink-0 text-ink-muted" />
-                  <span className="truncate">{lang === 'hu' ? 'Rácsszerkesztő' : 'Grid editor'}</span>
-                </span>
-                <ArrowUpRight className="w-4 h-4 shrink-0 text-ink-muted" />
-              </button>
-            </div>
-          </>
-        )}
       </div>
     </div>
   );
@@ -982,9 +559,6 @@ export const TouchStudioSheet: React.FC<
 export const MobileFloatingStudio: React.FC<MobileFloatingStudioProps> = ({
   doc,
   lang,
-  onToggleLang,
-  theme,
-  onToggleTheme,
   zenMode,
   onToggleZen,
   stylusOnly,
@@ -1015,13 +589,13 @@ export const MobileFloatingStudio: React.FC<MobileFloatingStudioProps> = ({
   view,
   setView,
   analysis,
-  onOpenDrawer,
+  inspectorOpen,
+  onOpenInspector,
+  onOpenCustomStitch,
   onOpenCommandPalette,
-  onClearPattern,
-  onEdgeRow,
-  onEdgeCol,
+  onOpenFills,
+  onOpenCanvasDrawer,
   setStatusMsg,
-  resetSignal,
   activeSheet,
   setActiveSheet,
 }) => {
@@ -1035,6 +609,7 @@ export const MobileFloatingStudio: React.FC<MobileFloatingStudioProps> = ({
       : buildDefaultPositions(390, 844)
   );
   const [openPopover, setOpenPopover] = useState<'tools' | 'viewZoom' | null>(null);
+  const [toolsSection, setToolsSection] = useState<'tools' | 'brush'>('tools');
   const [draggingId, setDraggingId] = useState<IslandId | null>(null);
 
   const dragMetaRef = useRef<{
@@ -1049,21 +624,6 @@ export const MobileFloatingStudio: React.FC<MobileFloatingStudioProps> = ({
 
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const [popoverSize, setPopoverSize] = useState<{ w: number; h: number }>({ w: 268, h: 280 });
-
-  useEffect(() => {
-    if (resetSignal === 0) return;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const next = buildDefaultPositions(vw, vh);
-    setPositions(next);
-    setOpenPopover(null);
-    setActiveSheet(null);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // ignore storage errors
-    }
-  }, [resetSignal, setActiveSheet]);
 
   useEffect(() => {
     const onResize = () => {
@@ -1179,7 +739,11 @@ export const MobileFloatingStudio: React.FC<MobileFloatingStudioProps> = ({
       suppressClickRef.current = null;
       return;
     }
-    if (id === 'stitches' || id === 'yarn' || id === 'inspector') {
+    if (id === 'inspector') {
+      setOpenPopover(null);
+      setActiveSheet(null);
+      onOpenInspector();
+    } else if (id === 'stitches' || id === 'yarn') {
       setOpenPopover(null);
       setActiveSheet((prev) => (prev === id ? null : id));
     } else {
@@ -1217,27 +781,29 @@ export const MobileFloatingStudio: React.FC<MobileFloatingStudioProps> = ({
     const vw = viewport.vw;
     const vh = viewport.vh;
     const pad = 12;
-    const bottomSafe = 68;
-    const maxW = Math.min(288, vw - pad * 2);
-    const estW = Math.min(maxW, Math.max(240, popoverSize.w));
-    const estH = Math.min(vh - 110 - bottomSafe, popoverSize.h || 280);
+    const bottomSafe = 74;
+    const maxW = Math.min(312, vw - pad * 2);
+    const estW = Math.min(maxW, Math.max(250, popoverSize.w));
+    const estH = Math.min(vh - 64 - bottomSafe, popoverSize.h || 320);
 
     const openLeftSide = anchor.x > vw / 2;
-    let left = openLeftSide ? anchor.x - estW - 8 : anchor.x + BTN_SIZE + 8;
+    let left = openLeftSide ? anchor.x - estW - 8 : anchor.x + BTN_W + 8;
     if (left < pad || left + estW > vw - pad) {
-      left = Math.max(pad, Math.min(vw - estW - pad, anchor.x + BTN_SIZE / 2 - estW / 2));
+      left = Math.max(pad, Math.min(vw - estW - pad, anchor.x + BTN_W / 2 - estW / 2));
     }
 
-    let top = anchor.y + BTN_SIZE - estH;
-    if (top < 94) top = anchor.y;
-    top = Math.max(94, Math.min(vh - bottomSafe - estH - 8, top));
+    let top = anchor.y + BTN_H - estH;
+    if (top < 60) top = anchor.y;
+    top = Math.max(60, Math.min(vh - bottomSafe - estH - 8, top));
 
     return { left, top, maxWidth: maxW };
   })();
 
   const singleIslands: Array<{
     id: Exclude<IslandId, 'history'>;
+    fn: UiFn;
     label: string;
+    shortLabel: string;
     renderIcon: () => React.ReactNode;
     isOpen: boolean;
     activeState?: boolean;
@@ -1245,23 +811,29 @@ export const MobileFloatingStudio: React.FC<MobileFloatingStudioProps> = ({
   }> = [
     {
       id: 'tools',
+      fn: 'draw',
       label: lang === 'hu' ? 'Eszközök és ecset' : 'Tools and brush',
-      renderIcon: () => <ActiveToolIcon className="w-5 h-5" />,
+      shortLabel: lang === 'hu' ? 'Eszköz' : 'Tools',
+      renderIcon: () => <ActiveToolIcon className="w-[18px] h-[18px]" />,
       isOpen: openPopover === 'tools',
       badgeTone: hasMirror || stylusOnly ? 'accent' : undefined,
     },
     {
       id: 'stitches',
+      fn: 'draw',
       label: t.panels.symbols,
-      renderIcon: () => <span className="font-semibold text-base leading-none">{activeStitch?.glyph ?? '■'}</span>,
+      shortLabel: lang === 'hu' ? 'Szem' : 'Stitch',
+      renderIcon: () => <span className="font-semibold text-[15px] leading-none">{activeStitch?.glyph ?? '■'}</span>,
       isOpen: activeSheet === 'stitches',
     },
     {
       id: 'yarn',
+      fn: 'draw',
       label: t.panels.yarns,
+      shortLabel: lang === 'hu' ? 'Fonal' : 'Yarn',
       renderIcon: () => (
         <span
-          className="w-6 h-6 rounded-kw-sm border border-line-strong flex items-center justify-center font-mono text-xs font-bold"
+          className="w-5 h-5 rounded-kw-sm shadow-[inset_0_0_0_1px_rgba(128,134,148,0.4)] flex items-center justify-center font-mono text-[11px] font-bold leading-none"
           style={{
             backgroundColor: doc.pal[curYarn] ?? DEFAULT_PALETTE[0],
             color: contrastInk(doc.pal[curYarn] ?? DEFAULT_PALETTE[0]),
@@ -1274,21 +846,25 @@ export const MobileFloatingStudio: React.FC<MobileFloatingStudioProps> = ({
     },
     {
       id: 'viewZoom',
-      label: lang === 'hu' ? 'Nézet és műveletek' : 'View and actions',
-      renderIcon: () => <ZoomIn className="w-5 h-5" />,
+      fn: 'canvas',
+      label: lang === 'hu' ? 'Nézet és beállítások' : 'View and settings',
+      shortLabel: lang === 'hu' ? 'Nézet' : 'View',
+      renderIcon: () => <Settings className="w-[18px] h-[18px]" />,
       isOpen: openPopover === 'viewZoom',
       activeState: view === 'k',
     },
     {
       id: 'inspector',
+      fn: hasHealthError ? 'danger' : 'knit',
       label: t.toolbar.rightPanel,
+      shortLabel: lang === 'hu' ? 'Leírás' : 'Checks',
       renderIcon: () =>
         hasHealthError || hasHealthWarn ? (
-          <AlertTriangle className={cn('w-5 h-5', hasHealthError ? 'text-danger' : 'text-warning')} />
+          <AlertTriangle className="w-[18px] h-[18px]" />
         ) : (
-          <ClipboardCheck className="w-5 h-5" />
+          <ClipboardCheck className="w-[18px] h-[18px]" />
         ),
-      isOpen: activeSheet === 'inspector',
+      isOpen: inspectorOpen,
       badgeTone: hasHealthError ? 'danger' : hasHealthWarn ? 'warning' : undefined,
     },
   ];
@@ -1297,15 +873,15 @@ export const MobileFloatingStudio: React.FC<MobileFloatingStudioProps> = ({
 
   return (
     <div className="md:hidden">
-      {/* Direct 1-Tap Undo / Redo Floating Capsule (Draggable as a pair) */}
+      {/* Direct 1-Tap Undo / Redo Floating Capsule (Draggable as a pair, Draw family) */}
       <div
         onPointerDown={(e) => onIslandPointerDown('history', e)}
         onPointerMove={(e) => onIslandPointerMove('history', e)}
         onPointerUp={(e) => onIslandPointerUpOrCancel('history', e)}
         onPointerCancel={(e) => onIslandPointerUpOrCancel('history', e)}
-        style={{ left: histPos.x, top: histPos.y, width: HISTORY_W, height: BTN_SIZE }}
+        style={{ left: histPos.x, top: histPos.y, width: HISTORY_W, height: BTN_H }}
         className={cn(
-          'fixed z-30 rounded-kw-md border-0 bg-surface/95 backdrop-blur-md shadow-[var(--kw-btn-shadow)] grid grid-cols-2 divide-x divide-line/60 overflow-hidden touch-none select-none',
+          'fixed z-30 rounded-kw-md border-0 bg-surface/95 backdrop-blur-md shadow-[var(--kw-btn-shadow)] grid grid-cols-2 overflow-hidden touch-none select-none',
           draggingId === 'history' && 'scale-105 opacity-90'
         )}
       >
@@ -1321,7 +897,7 @@ export const MobileFloatingStudio: React.FC<MobileFloatingStudioProps> = ({
           }}
           aria-label={t.toolbar.undo}
           title={t.toolbar.undo}
-          className="flex items-center justify-center text-ink hover:bg-surface-hover disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+          className="flex items-center justify-center text-fn-draw-ink hover:bg-fn-draw-soft disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
         >
           <Undo2 className="w-4 h-4" />
         </button>
@@ -1337,14 +913,14 @@ export const MobileFloatingStudio: React.FC<MobileFloatingStudioProps> = ({
           }}
           aria-label={t.toolbar.redo}
           title={t.toolbar.redo}
-          className="flex items-center justify-center text-ink hover:bg-surface-hover disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+          className="flex items-center justify-center text-fn-draw-ink hover:bg-fn-draw-soft disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
         >
           <Redo2 className="w-4 h-4" />
         </button>
       </div>
 
-      {/* 5 Focused Floating Island Buttons */}
-      {singleIslands.map(({ id, label, renderIcon, isOpen, activeState, badgeTone }) => {
+      {/* 5 Focused Floating Island Buttons (Function Color-Coded) */}
+      {singleIslands.map(({ id, fn, label, shortLabel, renderIcon, isOpen, activeState, badgeTone }) => {
         const pos = positions[id];
         const isDragging = draggingId === id;
         return (
@@ -1359,27 +935,30 @@ export const MobileFloatingStudio: React.FC<MobileFloatingStudioProps> = ({
             aria-expanded={isOpen}
             aria-label={label}
             title={label}
-            style={{ left: pos.x, top: pos.y, width: BTN_SIZE, height: BTN_SIZE }}
+            style={{ left: pos.x, top: pos.y, width: BTN_W, height: BTN_H }}
             className={cn(
-              'fixed rounded-kw-md border-0 flex items-center justify-center touch-none select-none cursor-grab active:cursor-grabbing active:translate-y-[1px] transition-colors',
+              'fixed rounded-kw-md flex flex-col items-center justify-center gap-0.5 px-1 touch-none select-none cursor-grab active:cursor-grabbing active:translate-y-[1px] transition-colors',
               openPopover === id ? 'z-[45]' : 'z-30',
               isDragging && 'scale-105 opacity-90',
               isOpen || activeState
-                ? 'bg-accent text-accent-fg shadow-[var(--kw-btn-shadow-primary)]'
-                : 'bg-surface/95 backdrop-blur-md text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)]'
+                ? cn('border-0', FN_PRIMARY_CLASS[fn])
+                : cn('bg-surface/95 backdrop-blur-md shadow-[var(--kw-btn-shadow)]', FN_SOFT_CLASS[fn])
             )}
           >
             {renderIcon()}
+            <span className="text-[9px] font-semibold leading-none tracking-tight truncate max-w-full">
+              {shortLabel}
+            </span>
             {badgeTone && !isOpen && (
               <span
                 aria-hidden="true"
                 className={cn(
                   'absolute top-1.5 right-1.5 w-2 h-2 rounded-full',
                   badgeTone === 'danger'
-                    ? 'bg-danger'
+                    ? 'bg-fn-danger'
                     : badgeTone === 'warning'
-                    ? 'bg-warning'
-                    : 'bg-ink'
+                    ? 'bg-fn-file'
+                    : 'bg-fn-draw'
                 )}
               />
             )}
@@ -1387,341 +966,358 @@ export const MobileFloatingStudio: React.FC<MobileFloatingStudioProps> = ({
         );
       })}
 
-      {/* Subtle Scrim Backdrop for Popovers so Modal State Is Clear */}
+      {/* Subtle Scrim Backdrop for Popovers */}
       {openPopover && (
         <div
           aria-hidden="true"
           onClick={() => setOpenPopover(null)}
-          className="fixed inset-0 z-40 bg-black/20"
+          className="fixed inset-0 z-40 bg-black/25"
         />
       )}
 
-      {/* Viewport-Clamped Grouped Popover */}
+      {/* Viewport-Clamped Grouped Popover (Borderless Level-2 Surface) */}
       {openPopover && popoverStyle && (
         <div
           ref={popoverRef}
           role="dialog"
           aria-label={singleIslands.find((i) => i.id === openPopover)?.label}
           style={popoverStyle}
-          className="fixed z-[var(--kw-z-modal)] rounded-kw-md border border-line-strong bg-surface shadow-kw-lg p-3 max-h-[calc(100dvh-160px)] overflow-y-auto space-y-2.5"
+          className="fixed z-[var(--kw-z-modal)] rounded-kw-lg border-0 bg-surface shadow-[var(--kw-island-light),var(--kw-shadow-lg)] p-2.5 max-h-[calc(100dvh-150px)] overflow-y-auto space-y-2"
         >
-          <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-line">
+          <div className="flex items-center justify-between gap-2 pb-1">
             <span className="text-xs font-semibold text-ink">
-              {singleIslands.find((i) => i.id === openPopover)?.label}
+              {openPopover === 'tools'
+                ? toolsSection === 'tools'
+                  ? lang === 'hu'
+                    ? 'Rajzeszközök'
+                    : 'Drawing tools'
+                  : lang === 'hu'
+                  ? 'Ecset és tükör'
+                  : 'Brush & mirror'
+                : singleIslands.find((i) => i.id === openPopover)?.label}
             </span>
-            <button
-              type="button"
+            <Button
+              variant="icon"
+              size="icon"
               onClick={() => setOpenPopover(null)}
               aria-label={lang === 'hu' ? 'Bezárás' : 'Close'}
-              className="min-h-[34px] min-w-[34px] rounded-kw-sm flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface-hover cursor-pointer"
             >
               <X className="w-4 h-4" />
-            </button>
+            </Button>
           </div>
 
           {openPopover === 'tools' && (
-            <div className="space-y-2.5 w-[252px]">
-              <div className="grid grid-cols-3 gap-1.5">
-                {toolButtons.map(({ id, icon: Icon, label }) => (
-                  <ToggleButton
-                    key={`isl-tool-${id}`}
-                    layout="tile"
-                    tone="accent"
-                    pressed={effectiveTool === id}
-                    onClick={() => {
-                      setTool(id);
-                      setOpenPopover(null);
-                    }}
-                    className="min-h-[50px]"
-                  >
-                    <Icon className="w-4 h-4" />
-                    <span className="truncate max-w-full">{label}</span>
-                  </ToggleButton>
-                ))}
-              </div>
-
-              <div className="pt-2 border-t border-line space-y-2">
-                <div className="text-[11px] font-semibold text-ink-muted">{t.panels.pencil}</div>
-                <SegmentedControl className="w-full grid grid-cols-3 gap-0.5">
-                  {(
-                    [
-                      ['b', t.panels.both],
-                      ['c', t.panels.yarnOnly],
-                      ['s', t.panels.stitchOnly],
-                    ] as const
-                  ).map(([m, label]) => (
-                    <ToggleButton
-                      key={`isl-bm-${m}`}
-                      layout="seg"
-                      tone="neutral"
-                      pressed={brushMode === m}
-                      onClick={() => setBrushMode(m)}
-                      className="min-h-[38px] px-1 text-[11px]"
-                    >
-                      {label}
-                    </ToggleButton>
-                  ))}
-                </SegmentedControl>
-
-                <div className="grid grid-cols-2 gap-1.5">
-                  <ToggleButton
-                    layout="inline"
-                    tone="symmetry"
-                    pressed={symX}
-                    onClick={onToggleSymX}
-                    className="min-h-[42px]"
-                  >
-                    <FlipHorizontal2 className="w-4 h-4 shrink-0" />
-                    <span className="truncate">
-                      {symX ? (lang === 'hu' ? 'Tükör ↔ be' : 'Mirror ↔ on') : lang === 'hu' ? 'Tükör ↔ ki' : 'Mirror ↔ off'}
-                    </span>
-                  </ToggleButton>
-                  <ToggleButton
-                    layout="inline"
-                    tone="symmetry"
-                    pressed={symY}
-                    onClick={onToggleSymY}
-                    className="min-h-[42px]"
-                  >
-                    <FlipVertical2 className="w-4 h-4 shrink-0" />
-                    <span className="truncate">
-                      {symY ? (lang === 'hu' ? 'Tükör ↕ be' : 'Mirror ↕ on') : lang === 'hu' ? 'Tükör ↕ ki' : 'Mirror ↕ off'}
-                    </span>
-                  </ToggleButton>
-                </div>
-
-                <ToggleButton
-                  layout="inline"
-                  tone="accent"
-                  pressed={stylusOnly}
-                  onClick={onToggleStylusOnly}
-                  className="w-full justify-between min-h-[42px] px-2.5"
+            <div className="flex flex-row gap-2 w-[min(286px,calc(100vw-44px))]">
+              {/* Left Recessed Mini Discord Category Rail */}
+              <div className="w-11 shrink-0 rounded-kw-md bg-surface-recessed p-1 flex flex-col items-center gap-1 self-start">
+                <button
+                  type="button"
+                  onClick={() => setToolsSection('tools')}
+                  aria-pressed={toolsSection === 'tools'}
+                  aria-label={lang === 'hu' ? 'Rajzeszközök' : 'Drawing tools'}
+                  title={lang === 'hu' ? 'Rajzeszközök' : 'Drawing tools'}
+                  className={cn(
+                    'w-9 h-9 rounded-kw-sm border-0 flex items-center justify-center cursor-pointer transition-colors',
+                    toolsSection === 'tools'
+                      ? 'bg-surface-hover text-fn-draw-ink shadow-[var(--kw-btn-shadow)]'
+                      : 'text-ink-muted hover:text-ink hover:bg-surface'
+                  )}
                 >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <PenTool className="w-4 h-4 shrink-0" />
-                    <span className="truncate">
-                      {lang === 'hu' ? 'Csak tollal rajzol (ujj görget)' : 'Stylus draw only (finger pans)'}
-                    </span>
-                  </span>
-                </ToggleButton>
-
-                {(highlightSym !== null || highlightYarn !== null) && (
+                  <PenTool className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setToolsSection('brush')}
+                  aria-pressed={toolsSection === 'brush'}
+                  aria-label={lang === 'hu' ? 'Ecset és tükör' : 'Brush & mirror'}
+                  title={lang === 'hu' ? 'Ecset és tükör' : 'Brush & mirror'}
+                  className={cn(
+                    'w-9 h-9 rounded-kw-sm border-0 flex items-center justify-center cursor-pointer transition-colors',
+                    toolsSection === 'brush'
+                      ? 'bg-surface-hover text-fn-draw-ink shadow-[var(--kw-btn-shadow)]'
+                      : 'text-ink-muted hover:text-ink hover:bg-surface'
+                  )}
+                >
+                  <FlipHorizontal2 className="w-4 h-4" />
+                </button>
+                {onOpenFills && (
                   <button
                     type="button"
                     onClick={() => {
-                      setHighlightSym(null);
-                      setHighlightYarn(null);
                       setOpenPopover(null);
+                      onOpenFills();
                     }}
-                    className="w-full flex items-center justify-center gap-1.5 min-h-[40px] px-2.5 rounded-kw-sm border-0 bg-accent-soft shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] text-xs font-medium text-ink cursor-pointer"
+                    aria-label={lang === 'hu' ? 'Kitöltések és motívumok' : 'Fills & motifs'}
+                    title={lang === 'hu' ? 'Kitöltések és motívumok' : 'Fills & motifs'}
+                    className="w-9 h-9 rounded-kw-sm border-0 flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface cursor-pointer transition-colors"
                   >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>{lang === 'hu' ? 'Kiemelés kikapcsolása' : 'Clear spotlight'}</span>
+                    <PaintBucket className="w-4 h-4" />
                   </button>
+                )}
+                {onOpenCanvasDrawer && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenPopover(null);
+                      onOpenCanvasDrawer();
+                    }}
+                    aria-label={lang === 'hu' ? 'Vászon és export' : 'Canvas & export'}
+                    title={lang === 'hu' ? 'Vászon és export' : 'Canvas & export'}
+                    className="w-9 h-9 rounded-kw-sm border-0 flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface cursor-pointer transition-colors"
+                  >
+                    <SlidersHorizontal className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              {/* Right 1-Column Vertical [Icon] [Label] Category List */}
+              <div className="flex-1 min-w-0 flex flex-col gap-0.5 max-h-[60dvh] overflow-y-auto">
+                {toolsSection === 'tools' ? (
+                  toolButtons.map(({ id, icon: Icon, label }) => {
+                    const active = effectiveTool === id;
+                    return (
+                      <button
+                        key={`isl-tool-${id}`}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          setTool(id);
+                          setOpenPopover(null);
+                        }}
+                        className={cn(
+                          'w-full flex items-center justify-start gap-2.5 min-h-[38px] rounded-kw-sm border-0 px-2.5 py-1.5 text-left text-xs cursor-pointer transition-colors',
+                          active
+                            ? 'bg-surface-hover text-ink font-semibold shadow-[var(--kw-btn-shadow)]'
+                            : 'bg-transparent text-ink-secondary font-medium hover:bg-surface-hover/70 hover:text-ink'
+                        )}
+                      >
+                        <Icon className={cn('w-4 h-4 shrink-0', active ? 'text-fn-draw-ink' : 'text-ink-muted')} />
+                        <span className="flex-1 truncate">{label}</span>
+                      </button>
+                    );
+                  })
+                ) : (
+                  <div className="space-y-2">
+                    <div className="flex flex-col gap-0.5">
+                      {(
+                        [
+                          ['b', t.panels.both, Layers],
+                          ['c', t.panels.yarnOnly, Palette],
+                          ['s', t.panels.stitchOnly, Type],
+                        ] as const
+                      ).map(([m, label, Icon]) => {
+                        const active = brushMode === m;
+                        return (
+                          <button
+                            key={`isl-bm-${m}`}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setBrushMode(m)}
+                            className={cn(
+                              'w-full flex items-center justify-start gap-2.5 min-h-[38px] rounded-kw-sm border-0 px-2.5 py-1.5 text-left text-xs cursor-pointer transition-colors',
+                              active
+                                ? 'bg-surface-hover text-ink font-semibold shadow-[var(--kw-btn-shadow)]'
+                                : 'bg-transparent text-ink-secondary font-medium hover:bg-surface-hover/70 hover:text-ink'
+                            )}
+                          >
+                            <Icon className={cn('w-4 h-4 shrink-0', active ? 'text-fn-draw-ink' : 'text-ink-muted')} />
+                            <span className="flex-1 truncate">{label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex flex-col gap-0.5 pt-1">
+                      <button
+                        type="button"
+                        aria-pressed={symX}
+                        onClick={onToggleSymX}
+                        className={cn(
+                          'w-full flex items-center justify-start gap-2.5 min-h-[38px] rounded-kw-sm border-0 px-2.5 py-1.5 text-left text-xs cursor-pointer transition-colors',
+                          symX
+                            ? 'bg-surface-hover text-ink font-semibold shadow-[var(--kw-btn-shadow)]'
+                            : 'bg-transparent text-ink-secondary font-medium hover:bg-surface-hover/70 hover:text-ink'
+                        )}
+                      >
+                        <FlipHorizontal2 className={cn('w-4 h-4 shrink-0', symX ? 'text-fn-draw-ink' : 'text-ink-muted')} />
+                        <span className="flex-1 truncate">
+                          {symX ? (lang === 'hu' ? 'Tükör ↔ be' : 'Mirror ↔ on') : lang === 'hu' ? 'Tükör ↔ ki' : 'Mirror ↔ off'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={symY}
+                        onClick={onToggleSymY}
+                        className={cn(
+                          'w-full flex items-center justify-start gap-2.5 min-h-[38px] rounded-kw-sm border-0 px-2.5 py-1.5 text-left text-xs cursor-pointer transition-colors',
+                          symY
+                            ? 'bg-surface-hover text-ink font-semibold shadow-[var(--kw-btn-shadow)]'
+                            : 'bg-transparent text-ink-secondary font-medium hover:bg-surface-hover/70 hover:text-ink'
+                        )}
+                      >
+                        <FlipVertical2 className={cn('w-4 h-4 shrink-0', symY ? 'text-fn-draw-ink' : 'text-ink-muted')} />
+                        <span className="flex-1 truncate">
+                          {symY ? (lang === 'hu' ? 'Tükör ↕ be' : 'Mirror ↕ on') : lang === 'hu' ? 'Tükör ↕ ki' : 'Mirror ↕ off'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={stylusOnly}
+                        onClick={onToggleStylusOnly}
+                        className={cn(
+                          'w-full flex items-center justify-start gap-2.5 min-h-[38px] rounded-kw-sm border-0 px-2.5 py-1.5 text-left text-xs cursor-pointer transition-colors',
+                          stylusOnly
+                            ? 'bg-surface-hover text-ink font-semibold shadow-[var(--kw-btn-shadow)]'
+                            : 'bg-transparent text-ink-secondary font-medium hover:bg-surface-hover/70 hover:text-ink'
+                        )}
+                      >
+                        <PenTool className={cn('w-4 h-4 shrink-0', stylusOnly ? 'text-fn-draw-ink' : 'text-ink-muted')} />
+                        <span className="flex-1 truncate">
+                          {lang === 'hu' ? 'Csak tollal rajzol' : 'Stylus draw only'}
+                        </span>
+                      </button>
+                    </div>
+
+                    {(highlightSym !== null || highlightYarn !== null) && (
+                      <Button
+                        variant="soft"
+                        fn="knit"
+                        onClick={() => {
+                          setHighlightSym(null);
+                          setHighlightYarn(null);
+                          setOpenPopover(null);
+                        }}
+                        className="w-full min-h-[38px] text-xs"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>{lang === 'hu' ? 'Kiemelés ki' : 'Clear spotlight'}</span>
+                      </Button>
+                    )}
+                  </div>
                 )}
               </div>
             </div>
           )}
 
           {openPopover === 'viewZoom' && (
-            <div className="space-y-2.5 w-[248px]">
-              <div className="flex items-center justify-between gap-1">
+            <div className="space-y-3 w-[248px]">
+              <div className="space-y-2">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-fn-canvas-ink">
+                  {lang === 'hu' ? 'Nézet és nagyítás' : 'View & Zoom'}
+                </div>
+                <div className="flex items-center justify-between gap-1">
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    fn="canvas"
+                    onClick={() => setZoom((z) => Math.max(0.15, z / 1.25))}
+                    aria-label={t.toolbar.zoomOut}
+                    className="min-h-[42px] min-w-[42px]"
+                  >
+                    <ZoomOut className="w-4 h-4" />
+                  </Button>
+                  <span className="font-mono text-xs font-semibold tabular-nums text-ink">
+                    {Math.round(zoom * 100)}%
+                  </span>
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    fn="canvas"
+                    onClick={() => setZoom((z) => Math.min(3, z * 1.25))}
+                    aria-label={t.toolbar.zoomIn}
+                    className="min-h-[42px] min-w-[42px]"
+                  >
+                    <ZoomIn className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    fn="canvas"
+                    onClick={() => {
+                      setZoom(computeFitZoom());
+                      setOpenPopover(null);
+                    }}
+                    className="min-h-[42px]"
+                  >
+                    {t.toolbar.fit}
+                  </Button>
+                </div>
+
+                <SegmentedControl className="w-full grid grid-cols-2 gap-0.5">
+                  <ToggleButton
+                    layout="seg"
+                    fn="canvas"
+                    pressed={view === 'g'}
+                    onClick={() => setView('g')}
+                    className="min-h-[40px]"
+                  >
+                    <Grid3x3 className="w-3.5 h-3.5 mr-1" />
+                    {t.toolbar.grid}
+                  </ToggleButton>
+                  <ToggleButton
+                    layout="seg"
+                    fn="canvas"
+                    pressed={view === 'k'}
+                    onClick={() => setView('k')}
+                    className="min-h-[40px]"
+                  >
+                    {t.toolbar.knitted}
+                  </ToggleButton>
+                </SegmentedControl>
+
                 <Button
                   variant="secondary"
-                  size="icon"
-                  onClick={() => setZoom((z) => Math.max(0.15, z / 1.25))}
-                  aria-label={t.toolbar.zoomOut}
-                  className="min-h-[42px] min-w-[42px]"
-                >
-                  <ZoomOut className="w-4 h-4" />
-                </Button>
-                <span className="font-mono text-xs font-semibold tabular-nums text-ink">
-                  {Math.round(zoom * 100)}%
-                </span>
-                <Button
-                  variant="secondary"
-                  size="icon"
-                  onClick={() => setZoom((z) => Math.min(3, z * 1.25))}
-                  aria-label={t.toolbar.zoomIn}
-                  className="min-h-[42px] min-w-[42px]"
-                >
-                  <ZoomIn className="w-4 h-4" />
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
+                  fn="canvas"
                   onClick={() => {
-                    setZoom(computeFitZoom());
                     setOpenPopover(null);
+                    onToggleZen();
                   }}
-                  className="min-h-[42px]"
+                  className="w-full min-h-[40px] justify-between"
                 >
-                  {t.toolbar.fit}
+                  <span className="flex items-center gap-2">
+                    <Maximize2 className="w-4 h-4" />
+                    <span>{lang === 'hu' ? 'Zen mód (teljes vászon)' : 'Zen mode (full canvas)'}</span>
+                  </span>
                 </Button>
               </div>
 
-              <SegmentedControl className="w-full grid grid-cols-2 gap-0.5">
-                <ToggleButton
-                  layout="seg"
-                  tone="neutral"
-                  pressed={view === 'g'}
-                  onClick={() => setView('g')}
-                  className="min-h-[40px]"
-                >
-                  <Grid3x3 className="w-3.5 h-3.5 mr-1" />
-                  {t.toolbar.grid}
-                </ToggleButton>
-                <ToggleButton
-                  layout="seg"
-                  tone="neutral"
-                  pressed={view === 'k'}
-                  onClick={() => setView('k')}
-                  className="min-h-[40px]"
-                >
-                  {t.toolbar.knitted}
-                </ToggleButton>
-              </SegmentedControl>
-
-              <div className="space-y-1.5 pt-0.5">
-                <div className="text-[11px] font-semibold text-ink-muted flex items-center justify-between">
-                  <span>{lang === 'hu' ? 'Vászon bővítése (4 irány)' : 'Expand canvas (4 directions)'}</span>
-                  <span className="font-mono tabular-nums">{doc.cols} × {doc.rows}</span>
+              <div className="pt-2.5 space-y-1.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+                  {lang === 'hu' ? 'Gyorselérés és gombok' : 'Shortcuts & Layout'}
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {(
-                    [
-                      ['top', lang === 'hu' ? 'Felül (sor)' : 'Top (row)', 'row'],
-                      ['bottom', lang === 'hu' ? 'Alul (sor)' : 'Bottom (row)', 'row'],
-                      ['left', lang === 'hu' ? 'Balra (oszlop)' : 'Left (col)', 'col'],
-                      ['right', lang === 'hu' ? 'Jobbra (oszlop)' : 'Right (col)', 'col'],
-                    ] as const
-                  ).map(([edge, label, kind]) => {
-                    const canAdd = kind === 'row' ? doc.rows < 400 : doc.cols < 300;
-                    const canRemove = kind === 'row' ? doc.rows > 2 : doc.cols > 2;
-                    return (
-                      <div
-                        key={`isl-dir-${edge}`}
-                        className="flex items-center justify-between rounded-kw-sm bg-surface-subtle/75 px-1.5 py-1"
-                      >
-                        <button
-                          type="button"
-                          disabled={!canRemove}
-                          onClick={() =>
-                            kind === 'row'
-                              ? onEdgeRow(edge as 'top' | 'bottom', 'remove')
-                              : onEdgeCol(edge as 'left' | 'right', 'remove')
-                          }
-                          aria-label={`${label} −`}
-                          title={`${label} −`}
-                          className="min-w-[28px] min-h-[32px] rounded-kw-sm border-0 bg-surface flex items-center justify-center font-bold text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] disabled:opacity-35 cursor-pointer"
-                        >
-                          −
-                        </button>
-                        <span className="text-[10px] font-semibold text-ink-secondary truncate px-0.5">{label}</span>
-                        <button
-                          type="button"
-                          disabled={!canAdd}
-                          onClick={() =>
-                            kind === 'row'
-                              ? onEdgeRow(edge as 'top' | 'bottom', 'add')
-                              : onEdgeCol(edge as 'left' | 'right', 'add')
-                          }
-                          aria-label={`${label} +`}
-                          title={`${label} +`}
-                          className="min-w-[28px] min-h-[32px] rounded-kw-sm border-0 bg-surface flex items-center justify-center font-bold text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] disabled:opacity-35 cursor-pointer"
-                        >
-                          +
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
 
-              <Button
-                variant="danger"
-                onClick={() => {
-                  onClearPattern();
-                  setOpenPopover(null);
-                }}
-                className="w-full min-h-[42px] justify-center"
-              >
-                <Trash2 className="w-4 h-4 text-white" />
-                <span>{lang === 'hu' ? 'Minta törlése (tiszta vászon)' : 'Clear pattern (blank canvas)'}</span>
-              </Button>
-
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setOpenPopover(null);
-                  onToggleZen();
-                }}
-                className="w-full min-h-[42px] justify-between"
-              >
-                <span className="flex items-center gap-2">
-                  <Maximize2 className="w-4 h-4" />
-                  <span>{lang === 'hu' ? 'Zen mód (teljes vászon)' : 'Zen mode (full canvas)'}</span>
-                </span>
-              </Button>
-
-              <div className="border-t border-line pt-2 space-y-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpenPopover(null);
-                    onOpenDrawer('fills');
-                  }}
-                  className="w-full flex items-center justify-between gap-2 min-h-[42px] px-2.5 rounded-kw-sm border-0 bg-surface-subtle/85 hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] text-xs font-medium text-ink cursor-pointer"
-                >
-                  <span>{lang === 'hu' ? 'Kitöltés és bélyegzők' : 'Fills and Stamps'}</span>
-                  <ChevronRight className="w-4 h-4 text-ink-muted shrink-0" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpenPopover(null);
-                    onOpenDrawer('pattern');
-                  }}
-                  className="w-full flex items-center justify-between gap-2 min-h-[42px] px-2.5 rounded-kw-sm border-0 bg-surface-subtle/85 hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] text-xs font-medium text-ink cursor-pointer"
-                >
-                  <span>{lang === 'hu' ? 'Minta, méret és export' : 'Pattern, Size and Export'}</span>
-                  <ChevronRight className="w-4 h-4 text-ink-muted shrink-0" />
-                </button>
-
-                <button
-                  type="button"
+                <ListRowButton
+                  density="md"
+                  fn="file"
                   onClick={() => {
                     setOpenPopover(null);
                     onOpenCommandPalette();
                   }}
-                  className="w-full flex items-center justify-between gap-2 min-h-[42px] px-2.5 rounded-kw-sm border-0 bg-surface-subtle/85 hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] text-xs font-medium text-ink cursor-pointer"
+                  className="justify-between font-medium"
                 >
                   <span className="flex items-center gap-2">
-                    <Command className="w-4 h-4 text-ink-muted shrink-0" />
+                    <Command className="w-4 h-4 shrink-0" />
                     <span>{lang === 'hu' ? 'Parancspaletta' : 'Command Palette'}</span>
                   </span>
                   <ChevronRight className="w-4 h-4 text-ink-muted shrink-0" />
-                </button>
+                </ListRowButton>
 
-                <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                  <Button variant="secondary" onClick={onToggleTheme} className="min-h-[42px]">
-                    {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-                    <span>{theme === 'dark' ? t.toolbar.lightMode : t.toolbar.darkMode}</span>
-                  </Button>
-                  <Button variant="secondary" onClick={onToggleLang} className="min-h-[42px] font-mono">
-                    {t.toolbar.langLabel}
-                  </Button>
-                </div>
-
-                <button
-                  type="button"
+                <ListRowButton
+                  tone="subtle"
+                  density="md"
+                  fn="canvas"
                   onClick={handleResetLayout}
-                  className="w-full flex items-center justify-center gap-1.5 min-h-[40px] px-2.5 rounded-kw-sm border-0 bg-surface-subtle/75 hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] text-xs font-medium text-ink-secondary hover:text-ink cursor-pointer"
+                  className="justify-center font-medium min-h-[40px] hover:text-ink"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>{lang === 'hu' ? 'Lebegő gombok visszaállítása' : 'Reset floating islands'}</span>
-                </button>
+                </ListRowButton>
+
+                <p className="text-[11px] text-ink-muted text-center leading-snug pt-0.5">
+                  {lang === 'hu'
+                    ? 'Tipp: a lebegő gombokat nyomva tartva bárhová elhúzhatod.'
+                    : 'Tip: press and drag any floating button to reposition it.'}
+                </p>
               </div>
             </div>
           )}

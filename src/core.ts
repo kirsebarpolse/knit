@@ -106,7 +106,7 @@ export const TRANSLATIONS = {
       calc: 'Calculators',
       tpl: 'Templates',
       proj: 'Projects',
-      ref: 'Reference',
+      ref: 'Guide',
     },
     topbar: {
       library: 'My Patterns',
@@ -117,8 +117,8 @@ export const TRANSLATIONS = {
       zoomOut: 'Zoom out',
       zoomIn: 'Zoom in',
       fit: 'Fit',
-      leftPanel: 'Tools and Yarns',
-      rightPanel: 'Inspector',
+      leftPanel: 'Drawing Tools',
+      rightPanel: 'Pattern & Checks',
       grid: 'Grid',
       knitted: 'Knitted view',
       knitMode: 'Knit Mode',
@@ -144,7 +144,7 @@ export const TRANSLATIONS = {
       symY: 'Mirror V',
     },
     panels: {
-      pattern: 'Pattern and Gauge',
+      pattern: 'Pattern Settings & Gauge',
       patternName: 'Pattern name',
       stitches10: 'Stitches / 10 cm',
       rows10: 'Rows / 10 cm',
@@ -159,7 +159,7 @@ export const TRANSLATIONS = {
       stitchOnly: 'Stitch only',
       yarns: 'Yarns and Usage',
       addYarn: '+ Yarn',
-      fills: 'Fill patterns',
+      fills: 'Fills & Motifs',
       applyFill: 'Apply fill',
       symbols: 'Stitch symbols',
       addCustomStitch: 'Add custom stitch',
@@ -168,9 +168,9 @@ export const TRANSLATIONS = {
       checks: 'Stitch and Float Check',
       selection: 'Selection',
       tracker: 'Row tracker',
-      preview: 'Knitted preview',
-      size: 'Size and Transform',
-      export: 'Export and Image Import',
+      preview: 'Knitted repeat preview',
+      size: 'Grid Size & Transform',
+      export: 'Export & Image Import',
     },
     tracker: {
       prev: 'Previous row',
@@ -271,8 +271,8 @@ export const TRANSLATIONS = {
       zoomOut: 'Kicsinyítés',
       zoomIn: 'Nagyítás',
       fit: 'Igazítás',
-      leftPanel: 'Eszközök',
-      rightPanel: 'Tulajdonságok',
+      leftPanel: 'Rajzeszközök',
+      rightPanel: 'Minta és ellenőrzés',
       grid: 'Rács',
       knitted: 'Kötött kép',
       knitMode: 'Kötés mód',
@@ -298,7 +298,7 @@ export const TRANSLATIONS = {
       symY: 'Tükör F',
     },
     panels: {
-      pattern: 'Minta és kötéspróba',
+      pattern: 'Alapadatok és kötéspróba',
       patternName: 'Minta neve',
       stitches10: 'Szem / 10 cm',
       rows10: 'Sor / 10 cm',
@@ -313,7 +313,7 @@ export const TRANSLATIONS = {
       stitchOnly: 'Csak szemjel',
       yarns: 'Fonalak és igény',
       addYarn: '+ Fonal',
-      fills: 'Minta-kitöltők',
+      fills: 'Kitöltések és motívumok',
       applyFill: 'Alkalmaz',
       symbols: 'Szemjelek',
       addCustomStitch: 'Saját szemjel hozzáadása',
@@ -323,7 +323,7 @@ export const TRANSLATIONS = {
       selection: 'Kijelölés',
       tracker: 'Sorkövető',
       preview: 'Ismétlődés előnézet',
-      size: 'Méret és átalakítás',
+      size: 'Rácsméret és átalakítás',
       export: 'Export és képimport',
     },
     tracker: {
@@ -418,18 +418,18 @@ export function tFor(lang: Lang) {
    -------------------------------------------------------------------------- */
 
 export const DEFAULT_PALETTE = [
-  '#260E14',
-  '#3F2721',
-  '#6F4638',
-  '#A1805C',
-  '#B9B1AA',
-  '#D7CFB9',
-  '#5A3A31',
-  '#8A674D',
-  '#4B362E',
-  '#C7BEB3',
-  '#7E5747',
-  '#E6DFCE',
+  '#FFFFFF',
+  '#86BCBD',
+  '#BA5A5A',
+  '#A4CE8B',
+  '#F7E49B',
+  '#000000',
+  '#E5E5E5',
+  '#404040',
+  '#D4D4D4',
+  '#737373',
+  '#171717',
+  '#F5F5F5',
 ];
 
 const BUILTIN_STITCH_CODES = ['k', 'p', 'yo', 'k2tog', 'skp', 'ssk', 'kfb', 'm1', 'sl', 'k3tog', 'cdd', 'c4f', 'c4b'];
@@ -471,20 +471,20 @@ export function sanitizeCustomStitch(o: unknown): CustomStitch | null {
 export function makeSamplePattern(): KnitDocument {
   const cols = 24;
   const rows = 24;
-  const grid = Array.from({ length: rows }, () => Array(cols).fill(3));
+  const grid = Array.from({ length: rows }, () => Array(cols).fill(0));
   const sy = Array.from({ length: rows }, () => Array(cols).fill(0));
   for (let r = 0; r < rows; r++) {
     for (let k = 0; k < cols; k++) {
       if (Math.abs(r - (12 + Math.round(4 * Math.sin((k / cols) * Math.PI * 4)))) <= 1) {
-        grid[r][k] = 0;
+        grid[r][k] = 1;
       }
       for (const [a, b] of [
         [6, 6],
         [18, 17],
       ]) {
         const d = Math.hypot(r - a, k - b);
-        if (d < 1.6) grid[r][k] = 1;
-        else if (d < 3.3) grid[r][k] = 2;
+        if (d < 1.6) grid[r][k] = 2;
+        else if (d < 3.3) grid[r][k] = 3;
       }
     }
   }
@@ -639,8 +639,20 @@ function safeSetJSON(key: string, val: unknown): boolean {
   }
 }
 
-const PALETTE_MIGRATION_KEY = 'kw-palette-v4';
+const PALETTE_MIGRATION_KEY = 'kw-palette-v5';
 const LEGACY_PALETTE_HEXES = new Set([
+  '#260e14',
+  '#3f2721',
+  '#6f4638',
+  '#a1805c',
+  '#b9b1aa',
+  '#d7cfb9',
+  '#5a3a31',
+  '#8a674d',
+  '#4b362e',
+  '#c7beb3',
+  '#7e5747',
+  '#e6dfce',
   '#5e3f1b',
   '#b5835a',
   '#d9b180',
@@ -788,7 +800,11 @@ export function saveProjects(projects: ProjectItem[]): boolean {
 export function loadLang(): Lang {
   try {
     const v = localStorage.getItem(LANG_KEY);
-    return v === 'hu' ? 'hu' : 'en';
+    if (v === 'hu' || v === 'en') return v;
+    if (typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('hu')) {
+      return 'hu';
+    }
+    return 'en';
   } catch {
     return 'en';
   }

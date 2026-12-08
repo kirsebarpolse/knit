@@ -2,7 +2,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ==========================================================================
-   Knit Workshop — Modern Monochrome Studio System (Figma / Adobe Inspired)
+   Knit Workshop — Linear & Discord Surface-Depth Studio System
+   3-Tier Surface Hierarchy: Backdrop (L1) -> Islands (L2) -> Recessed / Elevated (L3)
+   Zero-Border Separation via Spacing Gaps + Soft Graphite Tone Steps + Top Edge Light
    ========================================================================== */
 
 :root {
@@ -10,107 +12,202 @@
   --font-sans: 'Plus Jakarta Sans', 'DM Sans', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Modern Neutral Grayscale Surfaces */
-  --kw-canvas: #ECECEF;
-  --kw-surface: #FFFFFF;
-  --kw-surface-subtle: #F4F4F6;
-  --kw-surface-hover: #EAEAEF;
-  --kw-paper: #FFFFFF;
-  --kw-knit-bed: #EBEBEB;
+  /* 3-Tier Cool Neutral Surface Hierarchy — Light Mode */
+  --kw-canvas: #E9ECF1;          /* Level 1: Main backdrop visible in gaps between islands */
+  --kw-surface: #F7F8FA;         /* Level 2: Floating studio islands */
+  --kw-surface-recessed: #E1E5EC;/* Level 3a: Outer rail & recessed wells inside islands */
+  --kw-surface-subtle: #ECEFF4;  /* Level 3b: Neutral resting control surface */
+  --kw-surface-hover: #FFFFFF;   /* Level 3c: Elevated active/hover surface */
+  --kw-paper: #FFFFFF;           /* Drafting chart paper (color-accurate white) */
+  --kw-knit-bed: #E6E9EF;
 
-  /* Crisp Neutral Typography Hierarchy */
-  --kw-ink: #111113;
-  --kw-ink-secondary: #3F3F46;
-  --kw-ink-muted: #71717A;
+  /* Crisp Light-Mode Typography Hierarchy */
+  --kw-ink: #14161A;
+  --kw-ink-secondary: #3E4450;
+  --kw-ink-muted: #676E7C;
 
-  /* WCAG-Compliant Useful Outlines (#121212 Neutral Charcoal) */
-  --kw-line: rgba(18, 18, 18, 0.46);
-  --kw-line-strong: #121212;
+  /* Structural Dividers (used only inside chart paper / tables where needed) */
+  --kw-line: rgba(20, 22, 26, 0.10);
+  --kw-line-strong: rgba(20, 22, 26, 0.24);
 
-  /* Monochrome Interactive Accent + #002420 Deep Pine-Teal Semantic Error/Status System */
-  --kw-accent: #18181B;
+  /* Neutral Base Accent */
+  --kw-accent: #14161A;
   --kw-accent-fg: #FFFFFF;
-  --kw-danger: #002420;
-  --kw-danger-fg: #E8F7F4;
-  --kw-danger-surface: #002420;
-  --kw-danger-surface-hover: #0D3D37;
-  --kw-warning: #0D3D37;
-  --kw-warning-fg: #E8F7F4;
-  --kw-warning-surface: #0D3D37;
-  --kw-success: #14524A;
-  --kw-symmetry: #27272A;
+  --kw-accent-hover: #2A2E37;
+  --kw-accent-soft: rgba(20, 22, 26, 0.08);
+  --kw-accent-line: #14161A;
+  --kw-symmetry: #86BCBD;
+  --kw-symmetry-bg: rgba(134, 188, 189, 0.20);
 
-  --kw-accent-hover: #27272A;
-  --kw-accent-soft: rgba(24, 24, 27, 0.07);
-  --kw-accent-line: #121212;
-  --kw-danger-bg: rgba(0, 36, 32, 0.10);
-  --kw-danger-line: rgba(0, 36, 32, 0.55);
-  --kw-warning-bg: rgba(13, 61, 55, 0.14);
-  --kw-warning-line: rgba(13, 61, 55, 0.55);
-  --kw-success-bg: rgba(20, 82, 74, 0.14);
-  --kw-symmetry-bg: rgba(24, 24, 27, 0.08);
+  /* Strict 4-Color + Monochrome Function-Based UI Accent System
+     1. DRAW   (#86BCBD) — Drawing tools, yarns, stitches, symmetry
+     2. CANVAS (#14161A/#EEF0F4) — Canvas, size, view, theme, language
+     3. KNIT   (#A4CE8B) — Knit mode, tracker, checks, projects
+     4. FILE   (#F7E49B) — My Patterns, files, export/import
+     5. DANGER (#FF746C) — Clear, delete, error alerts */
+  --kw-fn-draw: #86BCBD;
+  --kw-fn-draw-fg: #14161A;
+  --kw-fn-draw-hover: rgba(134, 188, 189, 0.85);
+  --kw-fn-draw-soft: rgba(134, 188, 189, 0.22);
+  --kw-fn-draw-line: rgba(134, 188, 189, 0.55);
+  --kw-fn-draw-ink: #276E70;
 
-  /* Modern Studio Radii (-38% sharper corners) & Subtle <=0.7px Bottom Shading */
-  --kw-radius-sm: 3.75px;
-  --kw-radius-md: 5px;
-  --kw-radius-lg: 7.5px;
-  --kw-shadow-sm: 0 0.7px 0.7px rgba(18, 18, 18, 0.08);
-  --kw-shadow-md: 0 0.7px 0.7px rgba(18, 18, 18, 0.12);
-  --kw-shadow-lg: 0 0.7px 0.7px rgba(18, 18, 18, 0.18);
-  --kw-btn-shadow: 0 0.7px 0 rgba(18, 18, 18, 0.28);
-  --kw-btn-shadow-primary: 0 0.7px 0 rgba(18, 18, 18, 0.55);
-  --kw-btn-shadow-danger: 0 0.7px 0 rgba(18, 18, 18, 0.65);
+  --kw-fn-canvas: #14161A;
+  --kw-fn-canvas-fg: #FFFFFF;
+  --kw-fn-canvas-hover: #2A2E37;
+  --kw-fn-canvas-soft: rgba(20, 22, 26, 0.07);
+  --kw-fn-canvas-line: rgba(20, 22, 26, 0.25);
+  --kw-fn-canvas-ink: #14161A;
+
+  --kw-fn-knit: #A4CE8B;
+  --kw-fn-knit-fg: #14161A;
+  --kw-fn-knit-hover: rgba(164, 206, 139, 0.85);
+  --kw-fn-knit-soft: rgba(164, 206, 139, 0.24);
+  --kw-fn-knit-line: rgba(164, 206, 139, 0.55);
+  --kw-fn-knit-ink: #2B6220;
+
+  --kw-fn-file: #F7E49B;
+  --kw-fn-file-fg: #14161A;
+  --kw-fn-file-hover: rgba(247, 228, 155, 0.85);
+  --kw-fn-file-soft: rgba(247, 228, 155, 0.34);
+  --kw-fn-file-line: rgba(20, 22, 26, 0.18);
+  --kw-fn-file-ink: #6D5408;
+
+  --kw-fn-danger: #FF746C;
+  --kw-fn-danger-fg: #14161A;
+  --kw-fn-danger-hover: rgba(255, 116, 108, 0.88);
+  --kw-fn-danger-soft: rgba(255, 116, 108, 0.16);
+  --kw-fn-danger-line: #FF746C;
+  --kw-fn-danger-ink: #C93D35;
+
+  /* Semantic Status Tokens mapped to #FF746C, #F7E49B, #A4CE8B */
+  --kw-danger: #FF746C;
+  --kw-danger-fg: #14161A;
+  --kw-danger-surface: #FF746C;
+  --kw-danger-surface-hover: rgba(255, 116, 108, 0.88);
+  --kw-danger-bg: rgba(255, 116, 108, 0.16);
+  --kw-danger-line: #FF746C;
+  --kw-warning: #14161A;
+  --kw-warning-fg: #14161A;
+  --kw-warning-surface: #F7E49B;
+  --kw-warning-bg: rgba(247, 228, 155, 0.34);
+  --kw-warning-line: rgba(20, 22, 26, 0.18);
+  --kw-success: #14161A;
+  --kw-success-bg: rgba(164, 206, 139, 0.26);
+
+  /* Linear Surface Depth: Top Edge Light + Flat Soft Ambient Separation (No Pushbutton Drop Shadows) */
+  --kw-radius-sm: 6px;
+  --kw-radius-md: 8px;
+  --kw-radius-lg: 11px;
+  --kw-island-light: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --kw-shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 2px rgba(20, 22, 26, 0.04);
+  --kw-shadow-md: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 6px 20px rgba(20, 22, 26, 0.08);
+  --kw-shadow-lg: inset 0 1px 0 rgba(255, 255, 255, 0.90), 0 16px 40px rgba(20, 22, 26, 0.14);
+  --kw-btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --kw-btn-shadow-primary: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  --kw-btn-shadow-danger: inset 0 1px 0 rgba(255, 255, 255, 0.22);
   --kw-z-header: 30;
   --kw-z-modal: 50;
   --kw-z-toast: 60;
   --kw-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --kw-duration-fast: 130ms;
+
+  /* Unified 4/8px Studio Spacing & Control Scale */
+  --kw-space-1: 4px;
+  --kw-space-2: 8px;
+  --kw-space-3: 12px;
+  --kw-space-4: 16px;
+  --kw-space-6: 24px;
+  --kw-control-xs: 28px;
+  --kw-control-sm: 32px;
+  --kw-control-md: 36px;
+  --kw-control-touch: 44px;
 }
 
 .dark {
-  /* Pitch-Black Canvas Surround + Refined Obsidian Studio Docks (Zero Black Drop Shadows) */
-  --kw-canvas: #000000;
-  --kw-surface: #0E0E10;
-  --kw-surface-subtle: #18181B;
-  --kw-surface-hover: #232327;
+  /* 3-Tier Soft Graphite Depth (#0F1012 -> #16181D -> #1E2028) + Top Edge Light */
+  --kw-canvas: #0F1012;          /* Level 1: Main deep graphite backdrop visible in gaps */
+  --kw-surface: #16181D;         /* Level 2: Islands floating over #0F1012 */
+  --kw-surface-recessed: #0F1012;/* Level 3a: Discord outer rail & recessed wells */
+  --kw-surface-subtle: #1B1D24;  /* Level 3b: Quiet neutral item surface */
+  --kw-surface-hover: #22252F;   /* Level 3c: Elevated active / hover surface */
   --kw-paper: #FFFFFF;
-  --kw-knit-bed: #EBEBEB;
+  --kw-knit-bed: #1E2028;
 
-  --kw-ink: #FAFAFA;
-  --kw-ink-secondary: #D4D4D8;
-  --kw-ink-muted: #8E8E93;
+  /* Optical Soft Off-White Typography (No harsh pure #FFFFFF glare) */
+  --kw-ink: #EEF0F4;
+  --kw-ink-secondary: #B4BAC6;
+  --kw-ink-muted: #7C8290;
 
-  --kw-line: #2E2E33;
-  --kw-line-strong: #6E6E77;
+  --kw-line: rgba(255, 255, 255, 0.08);
+  --kw-line-strong: rgba(255, 255, 255, 0.16);
 
-  --kw-accent: #FAFAFA;
-  --kw-accent-fg: #09090B;
-  --kw-accent-hover: #E4E4E7;
-  --kw-accent-soft: rgba(255, 255, 255, 0.11);
-  --kw-accent-line: #A1A1AA;
+  --kw-accent: #EEF0F4;
+  --kw-accent-fg: #0F1012;
+  --kw-accent-hover: #FFFFFF;
+  --kw-accent-soft: rgba(255, 255, 255, 0.09);
+  --kw-accent-line: #EEF0F4;
+  --kw-symmetry: #86BCBD;
+  --kw-symmetry-bg: rgba(134, 188, 189, 0.18);
 
-  --kw-danger: #7BD1C2;
-  --kw-danger-fg: #E8F7F4;
-  --kw-danger-surface: #0D3D37;
-  --kw-danger-surface-hover: #14524A;
-  --kw-danger-bg: rgba(123, 209, 194, 0.14);
-  --kw-danger-line: #4CA395;
-  --kw-warning: #62BAAC;
-  --kw-warning-fg: #E8F7F4;
-  --kw-warning-surface: #14524A;
-  --kw-warning-bg: rgba(98, 186, 172, 0.14);
-  --kw-warning-line: #4CA395;
-  --kw-success: #7BD1C2;
-  --kw-success-bg: rgba(123, 209, 194, 0.14);
-  --kw-symmetry: #E4E4E7;
-  --kw-symmetry-bg: rgba(255, 255, 255, 0.12);
+  /* Strict 4-Color + Graphite Function System — Dark Mode */
+  --kw-fn-draw: #86BCBD;
+  --kw-fn-draw-fg: #0F1012;
+  --kw-fn-draw-hover: rgba(134, 188, 189, 0.88);
+  --kw-fn-draw-soft: rgba(134, 188, 189, 0.16);
+  --kw-fn-draw-line: rgba(134, 188, 189, 0.45);
+  --kw-fn-draw-ink: #86BCBD;
 
-  --kw-shadow-sm: none;
-  --kw-shadow-md: none;
-  --kw-shadow-lg: none;
-  --kw-btn-shadow: 0 0.7px 0 rgba(18, 18, 18, 0.92), inset 0 -0.7px 0 rgba(0, 0, 0, 0.38);
-  --kw-btn-shadow-primary: 0 0.7px 0 rgba(161, 161, 170, 0.55);
-  --kw-btn-shadow-danger: 0 0.7px 0 rgba(18, 18, 18, 0.92);
+  --kw-fn-canvas: #EEF0F4;
+  --kw-fn-canvas-fg: #0F1012;
+  --kw-fn-canvas-hover: #FFFFFF;
+  --kw-fn-canvas-soft: rgba(238, 240, 244, 0.10);
+  --kw-fn-canvas-line: rgba(238, 240, 244, 0.25);
+  --kw-fn-canvas-ink: #EEF0F4;
+
+  --kw-fn-knit: #A4CE8B;
+  --kw-fn-knit-fg: #0F1012;
+  --kw-fn-knit-hover: rgba(164, 206, 139, 0.88);
+  --kw-fn-knit-soft: rgba(164, 206, 139, 0.16);
+  --kw-fn-knit-line: rgba(164, 206, 139, 0.45);
+  --kw-fn-knit-ink: #A4CE8B;
+
+  --kw-fn-file: #F7E49B;
+  --kw-fn-file-fg: #0F1012;
+  --kw-fn-file-hover: rgba(247, 228, 155, 0.88);
+  --kw-fn-file-soft: rgba(247, 228, 155, 0.16);
+  --kw-fn-file-line: rgba(247, 228, 155, 0.45);
+  --kw-fn-file-ink: #F7E49B;
+
+  --kw-fn-danger: #FF746C;
+  --kw-fn-danger-fg: #0F1012;
+  --kw-fn-danger-hover: rgba(255, 116, 108, 0.88);
+  --kw-fn-danger-soft: rgba(255, 116, 108, 0.18);
+  --kw-fn-danger-line: rgba(255, 116, 108, 0.55);
+  --kw-fn-danger-ink: #FF746C;
+
+  --kw-danger: #FF746C;
+  --kw-danger-fg: #0F1012;
+  --kw-danger-surface: #FF746C;
+  --kw-danger-surface-hover: rgba(255, 116, 108, 0.88);
+  --kw-danger-bg: rgba(255, 116, 108, 0.18);
+  --kw-danger-line: rgba(255, 116, 108, 0.55);
+  --kw-warning: #F7E49B;
+  --kw-warning-fg: #0F1012;
+  --kw-warning-surface: #F7E49B;
+  --kw-warning-bg: rgba(247, 228, 155, 0.16);
+  --kw-warning-line: rgba(247, 228, 155, 0.45);
+  --kw-success: #A4CE8B;
+  --kw-success-bg: rgba(164, 206, 139, 0.16);
+
+  /* Top Inner Edge Light (Linear Glass Depth, No Bottom Pushbutton Shadow) */
+  --kw-island-light: inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  --kw-shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --kw-shadow-md: inset 0 1px 0 rgba(255, 255, 255, 0.065), 0 8px 24px rgba(0, 0, 0, 0.42);
+  --kw-shadow-lg: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 20px 50px rgba(0, 0, 0, 0.62);
+  --kw-btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --kw-btn-shadow-primary: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --kw-btn-shadow-danger: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 @theme inline {
@@ -120,6 +217,7 @@
 
   --color-canvas: var(--kw-canvas);
   --color-surface: var(--kw-surface);
+  --color-surface-recessed: var(--kw-surface-recessed);
   --color-surface-subtle: var(--kw-surface-subtle);
   --color-surface-hover: var(--kw-surface-hover);
   --color-paper: var(--kw-paper);
@@ -137,6 +235,41 @@
   --color-accent-fg: var(--kw-accent-fg);
   --color-accent-soft: var(--kw-accent-soft);
   --color-accent-line: var(--kw-accent-line);
+
+  --color-fn-draw: var(--kw-fn-draw);
+  --color-fn-draw-fg: var(--kw-fn-draw-fg);
+  --color-fn-draw-hover: var(--kw-fn-draw-hover);
+  --color-fn-draw-soft: var(--kw-fn-draw-soft);
+  --color-fn-draw-line: var(--kw-fn-draw-line);
+  --color-fn-draw-ink: var(--kw-fn-draw-ink);
+
+  --color-fn-canvas: var(--kw-fn-canvas);
+  --color-fn-canvas-fg: var(--kw-fn-canvas-fg);
+  --color-fn-canvas-hover: var(--kw-fn-canvas-hover);
+  --color-fn-canvas-soft: var(--kw-fn-canvas-soft);
+  --color-fn-canvas-line: var(--kw-fn-canvas-line);
+  --color-fn-canvas-ink: var(--kw-fn-canvas-ink);
+
+  --color-fn-knit: var(--kw-fn-knit);
+  --color-fn-knit-fg: var(--kw-fn-knit-fg);
+  --color-fn-knit-hover: var(--kw-fn-knit-hover);
+  --color-fn-knit-soft: var(--kw-fn-knit-soft);
+  --color-fn-knit-line: var(--kw-fn-knit-line);
+  --color-fn-knit-ink: var(--kw-fn-knit-ink);
+
+  --color-fn-file: var(--kw-fn-file);
+  --color-fn-file-fg: var(--kw-fn-file-fg);
+  --color-fn-file-hover: var(--kw-fn-file-hover);
+  --color-fn-file-soft: var(--kw-fn-file-soft);
+  --color-fn-file-line: var(--kw-fn-file-line);
+  --color-fn-file-ink: var(--kw-fn-file-ink);
+
+  --color-fn-danger: var(--kw-fn-danger);
+  --color-fn-danger-fg: var(--kw-fn-danger-fg);
+  --color-fn-danger-hover: var(--kw-fn-danger-hover);
+  --color-fn-danger-soft: var(--kw-fn-danger-soft);
+  --color-fn-danger-line: var(--kw-fn-danger-line);
+  --color-fn-danger-ink: var(--kw-fn-danger-ink);
 
   --color-danger: var(--kw-danger);
   --color-danger-fg: var(--kw-danger-fg);
@@ -161,6 +294,12 @@
   --shadow-kw-sm: var(--kw-shadow-sm);
   --shadow-kw-md: var(--kw-shadow-md);
   --shadow-kw-lg: var(--kw-shadow-lg);
+
+  --spacing-kw-1: var(--kw-space-1);
+  --spacing-kw-2: var(--kw-space-2);
+  --spacing-kw-3: var(--kw-space-3);
+  --spacing-kw-4: var(--kw-space-4);
+  --spacing-kw-6: var(--kw-space-6);
 }
 
 @layer base {
@@ -197,7 +336,6 @@
     transition: transform var(--kw-duration-fast) var(--kw-ease),
       box-shadow var(--kw-duration-fast) var(--kw-ease),
       background-color var(--kw-duration-fast) var(--kw-ease),
-      border-color var(--kw-duration-fast) var(--kw-ease),
       color var(--kw-duration-fast) var(--kw-ease),
       opacity var(--kw-duration-fast) var(--kw-ease);
   }
@@ -237,17 +375,22 @@
   }
 }
 
-/* Figma/Adobe Drafting Canvas Backdrop */
+/* Soft Surface-Depth Drafting Canvas Surround inside the Center Island */
 .kw-stage-bg {
-  background-color: #ECECEF;
-  background-image: radial-gradient(rgba(0, 0, 0, 0.12) 1px, transparent 1px);
+  background-color: var(--kw-surface);
+  background-image: radial-gradient(rgba(20, 22, 26, 0.10) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 
 .dark .kw-stage-bg {
-  background-color: #000000;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px);
+  background-color: #13151A;
+  background-image: radial-gradient(rgba(238, 240, 244, 0.08) 1px, transparent 1px);
   background-size: 16px 16px;
+}
+
+.kw-island {
+  background-color: var(--kw-surface);
+  box-shadow: var(--kw-island-light);
 }
 
 .pb-safe {

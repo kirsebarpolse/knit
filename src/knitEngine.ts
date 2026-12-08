@@ -43,6 +43,13 @@ export const GLOSSARY_ENTRIES: Array<{ code: string; en: string; hu: string }> =
   { code: 'empty', en: 'No stitch: hatched cell, not knitted', hu: 'Nincs szem: sraffozott cella, nem kerül kötésre' },
 ];
 
+export function getGlossaryTip(code: string, lang: Lang): string | null {
+  const lc = code.trim().toLowerCase();
+  const entry = GLOSSARY_ENTRIES.find((item) => item.code.toLowerCase() === lc);
+  if (!entry) return null;
+  return lang === 'hu' ? entry.hu : entry.en;
+}
+
 /* --------------------------------------------------------------------------
    CSS <-> JS Token Bridge (Single Source of Truth from index.css)
    -------------------------------------------------------------------------- */
@@ -77,9 +84,9 @@ const PRINT_DEFAULTS = {
   knitBed: '#EBEBEB',
   accent: '#171717',
   symmetry: '#404040',
-  danger: '#002420',
-  warning: '#0D3D37',
-  canvas: '#F4F4F5',
+  danger: '#FF746C',
+  warning: '#F7E49B',
+  canvas: '#F5F5F5',
   labelInk: '#000000',
   gridSvg: '#525252',
   noStitchBg: '#E5E5E5',
@@ -141,10 +148,10 @@ export function resolveChartTheme(mode: 'screen' | 'print' = 'screen'): ChartThe
       gridLineSvg: PRINT_DEFAULTS.gridSvg,
       boldGridLine: PRINT_DEFAULTS.labelInk,
       labelInk: PRINT_DEFAULTS.labelInk,
-      completedDimOverlay: colorWithAlpha(PRINT_DEFAULTS.canvas, 0.62, 'rgba(244, 244, 245, 0.62)'),
+      completedDimOverlay: colorWithAlpha(PRINT_DEFAULTS.canvas, 0.62, 'rgba(245, 245, 245, 0.62)'),
       symmetryGuide: PRINT_DEFAULTS.symmetry,
       floatBadge: PRINT_DEFAULTS.warning,
-      mismatchRowBg: colorWithAlpha(danger, 0.16, 'rgba(38, 14, 20, 0.16)'),
+      mismatchRowBg: colorWithAlpha(danger, 0.16, 'rgba(255, 116, 108, 0.16)'),
       mismatchBadge: danger,
       trackerFill: colorWithAlpha(accent, 0.14, 'rgba(23, 23, 23, 0.14)'),
       trackerStroke: accent,
@@ -162,8 +169,8 @@ export function resolveChartTheme(mode: 'screen' | 'print' = 'screen'): ChartThe
   const knittedBedBg = readCssToken('--kw-knit-bed', '#EBEBEB');
   const paperAccent = '#000000';
   const paperSymmetry = '#404040';
-  const danger = '#002420';
-  const warning = '#0D3D37';
+  const danger = '#FF746C';
+  const warning = '#F7E49B';
 
   return {
     paperBg,
@@ -178,7 +185,7 @@ export function resolveChartTheme(mode: 'screen' | 'print' = 'screen'): ChartThe
     completedDimOverlay: 'rgba(255, 255, 255, 0.65)',
     symmetryGuide: paperSymmetry,
     floatBadge: warning,
-    mismatchRowBg: colorWithAlpha(danger, 0.16, 'rgba(38, 14, 20, 0.16)'),
+    mismatchRowBg: colorWithAlpha(danger, 0.16, 'rgba(255, 116, 108, 0.16)'),
     mismatchBadge: danger,
     trackerFill: 'rgba(0, 0, 0, 0.14)',
     trackerStroke: paperAccent,
@@ -1195,7 +1202,10 @@ export function renderChartToCanvas(c: CanvasRenderingContext2D, opts: RenderCha
       c.beginPath();
       c.arc(badgeX, y, 9, 0, Math.PI * 2);
       c.fill();
-      c.fillStyle = chartTheme.lightInk;
+      c.strokeStyle = chartTheme.darkInk;
+      c.lineWidth = 1;
+      c.stroke();
+      c.fillStyle = chartTheme.darkInk;
       c.font = 'bold 12px "JetBrains Mono", monospace';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
@@ -1227,6 +1237,27 @@ export function renderChartToCanvas(c: CanvasRenderingContext2D, opts: RenderCha
       c.strokeStyle = chartTheme.trackerStroke;
       c.lineWidth = 3;
       c.strokeRect(1.5, y + 1.5, cols * w - 3, h - 3);
+
+      // Draw crisp working direction badge on active row in Knitted view (Grid view already shows row labels in margins)
+      if (mode === 'k') {
+        const rtl = isRightToLeft(trackerRow, knittedMode);
+        const dirText = rtl ? `← ${trackerRow}` : `${trackerRow} →`;
+        c.save();
+        c.font = 'bold 12px "JetBrains Mono", monospace';
+        c.textBaseline = 'middle';
+        const textW = c.measureText(dirText).width;
+        const padX = 6;
+        const badgeW = textW + padX * 2;
+        const badgeH = Math.max(18, Math.min(24, h));
+        const badgeX = rtl ? Math.max(2, cols * w - badgeW - 3) : 3;
+        const badgeY = y + (h - badgeH) / 2;
+        c.fillStyle = chartTheme.trackerStroke;
+        c.fillRect(badgeX, badgeY, badgeW, badgeH);
+        c.fillStyle = chartTheme.lightInk;
+        c.textAlign = 'center';
+        c.fillText(dirText, badgeX + badgeW / 2, badgeY + badgeH / 2 + 0.5);
+        c.restore();
+      }
     }
 
     if (selection) {
@@ -1795,7 +1826,7 @@ export function quantizeMedianCut(rgbaData: Uint8ClampedArray, targetCount: numb
     if (skipTransparent && rgbaData[i + 3] < 128) continue;
     pixels.push([rgbaData[i], rgbaData[i + 1], rgbaData[i + 2]]);
   }
-  if (pixels.length === 0) return ['#260E14', '#D7CFB9'];
+  if (pixels.length === 0) return ['#000000', '#FFFFFF'];
 
   const boxes: Array<Array<[number, number, number]>> = [pixels];
   while (boxes.length < targetCount) {

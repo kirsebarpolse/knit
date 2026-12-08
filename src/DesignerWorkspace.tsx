@@ -1,14 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  AlignLeft,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
   ArrowUpRight,
   Ban,
-  Bookmark,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -24,6 +22,8 @@ import {
   FilePlus2,
   FlipHorizontal2,
   FlipVertical2,
+  FolderOpen,
+  Globe,
   Grid,
   Hand,
   Highlighter,
@@ -33,12 +33,10 @@ import {
   Maximize2,
   Menu,
   Minimize2,
-  Minus,
   Moon,
   PaintBucket,
   Palette,
   PanelLeftClose,
-  PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
   PenTool,
@@ -94,6 +92,7 @@ import {
   exportPNGDataUrl,
   formatDimensionsCm,
   getAllStitches,
+  getGlossaryTip,
   isRightToLeft,
   isWrongSide,
   parseInstructionsToGrid,
@@ -113,18 +112,20 @@ import {
   CollapsiblePanel,
   FieldLabel,
   Input,
+  ListRowButton,
   Modal,
   PWAInstallButton,
   Panel,
   SectionTitle,
   SegmentedControl,
   Select,
-  TableWrap,
+  Stepper,
   Textarea,
   ToggleButton,
   cn,
 } from './ui';
 import { MobileFloatingStudio, TouchStudioSheet, type SheetId } from './FloatingIslands';
+import type { DesignerSection } from './App';
 
 /* ==========================================================================
    Knit Workshop — Designer Workspace, Pattern Library & Image Import
@@ -134,12 +135,21 @@ interface DesignerWorkspaceProps {
   doc: KnitDocument;
   onChangeDoc: (next: KnitDocument) => void;
   onNewBlank: () => void;
+  onOpenLibrary: () => void;
   stamps: MotifStamp[];
   onChangeStamps: (next: MotifStamp[]) => void;
   lang: Lang;
   onToggleLang: () => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
+  designerSection: DesignerSection;
+  onChangeDesignerSection: (s: DesignerSection) => void;
+  leftCompact: boolean;
+  setLeftCompact: React.Dispatch<React.SetStateAction<boolean>>;
+  zenMode: boolean;
+  setZenMode: React.Dispatch<React.SetStateAction<boolean>>;
+  knitMode: boolean;
+  setKnitMode: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 interface Snapshot {
@@ -197,12 +207,21 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
   doc,
   onChangeDoc,
   onNewBlank,
+  onOpenLibrary,
   stamps,
   onChangeStamps,
   lang,
   onToggleLang,
   theme,
   onToggleTheme,
+  designerSection,
+  onChangeDesignerSection,
+  leftCompact,
+  setLeftCompact,
+  zenMode,
+  setZenMode,
+  knitMode,
+  setKnitMode,
 }) => {
   const t = tFor(lang);
   const allStitches = useMemo(() => getAllStitches(doc.cus), [doc.cus]);
@@ -222,55 +241,44 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
     top: 96,
     maxHeight: 420,
   });
-  const [islandsResetCounter, setIslandsResetCounter] = useState(0);
   const [customStitchModalOpen, setCustomStitchModalOpen] = useState(false);
   const [gridEditorModalOpen, setGridEditorModalOpen] = useState(false);
-  const [gridEditorTab, setGridEditorTab] = useState<'text' | 'size'>('text');
-  const [knitMode, setKnitMode] = useState(false);
+  const [inspectorModalOpen, setInspectorModalOpen] = useState(false);
+  const [patternSizeOpen, setPatternSizeOpen] = useState(false);
+  const [quickStartDismissed, setQuickStartDismissed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('kw-quickstart-dismissed-v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const dismissQuickStart = useCallback(() => {
+    setQuickStartDismissed(true);
+    try {
+      localStorage.setItem('kw-quickstart-dismissed-v1', '1');
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+  const reopenQuickStart = useCallback(() => {
+    setQuickStartDismissed(false);
+    try {
+      localStorage.removeItem('kw-quickstart-dismissed-v1');
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
   const [dimCompleted, setDimCompleted] = useState(true);
   const [floatLimit, setFloatLimit] = useState(5);
   const [doneStepIdxs, setDoneStepIdxs] = useState<number[]>([]);
   const topMenuRef = useRef<HTMLDivElement>(null);
 
-  // Persisted Workspace Layout & Accessibility Preferences
-  const [zenMode, setZenMode] = useState<boolean>(() => {
-    try {
-      const raw = JSON.parse(localStorage.getItem('kw-workspace-prefs-v2') || '{}');
-      return Boolean(raw.zenMode);
-    } catch {
-      return false;
-    }
-  });
-  const [leftCompact, setLeftCompact] = useState<boolean>(() => {
-    try {
-      const raw = JSON.parse(localStorage.getItem('kw-workspace-prefs-v2') || '{}');
-      return raw.leftCompact === undefined ? true : Boolean(raw.leftCompact);
-    } catch {
-      return true;
-    }
-  });
-  const [rightCompact, setRightCompact] = useState<boolean>(() => {
-    try {
-      const raw = JSON.parse(localStorage.getItem('kw-workspace-prefs-v2') || '{}');
-      return raw.rightCompact === undefined ? true : Boolean(raw.rightCompact);
-    } catch {
-      return true;
-    }
-  });
   const [symbolsCompact, setSymbolsCompact] = useState<boolean>(() => {
     try {
       const raw = JSON.parse(localStorage.getItem('kw-workspace-prefs-v2') || '{}');
       return raw.symbolsCompact === undefined ? true : Boolean(raw.symbolsCompact);
     } catch {
       return true;
-    }
-  });
-  const [rightTab, setRightTab] = useState<'live' | 'checks' | 'legend'>(() => {
-    try {
-      const raw = JSON.parse(localStorage.getItem('kw-workspace-prefs-v2') || '{}');
-      return raw.rightTab === 'checks' || raw.rightTab === 'legend' ? raw.rightTab : 'live';
-    } catch {
-      return 'live';
     }
   });
   const [showYarnLetters, setShowYarnLetters] = useState<boolean>(() => {
@@ -295,12 +303,12 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
     try {
       localStorage.setItem(
         'kw-workspace-prefs-v2',
-        JSON.stringify({ zenMode, leftCompact, rightCompact, symbolsCompact, rightTab, showYarnLetters, stylusOnly })
+        JSON.stringify({ zenMode, leftCompact, symbolsCompact, showYarnLetters, stylusOnly })
       );
     } catch {
       // ignore storage errors
     }
-  }, [zenMode, leftCompact, rightCompact, symbolsCompact, rightTab, showYarnLetters, stylusOnly]);
+  }, [zenMode, leftCompact, symbolsCompact, showYarnLetters, stylusOnly]);
 
   // Close workspace dropdown when clicking outside & keep dropdown clamped within viewport
   useEffect(() => {
@@ -360,30 +368,75 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
   const [dragShapeEnd, setDragShapeEnd] = useState<[number, number] | null>(null);
   const [highlightSym, setHighlightSym] = useState<number | null>(null);
   const [highlightYarn, setHighlightYarn] = useState<number | null>(null);
-  const [cycleEvery, setCycleEvery] = useState(6);
-  const [cycleCurrent, setCycleCurrent] = useState(1);
+  const [cycleEvery, setCycleEvery] = useState<number>(() => {
+    try {
+      const map = JSON.parse(localStorage.getItem('kw-knit-cycle-v1') || '{}');
+      const v = Number(map?.[doc.id]?.every);
+      return Number.isFinite(v) && v >= 2 && v <= 50 ? v : 6;
+    } catch {
+      return 6;
+    }
+  });
+  const [cycleCurrent, setCycleCurrent] = useState<number>(() => {
+    try {
+      const map = JSON.parse(localStorage.getItem('kw-knit-cycle-v1') || '{}');
+      const v = Number(map?.[doc.id]?.current);
+      const every = Number(map?.[doc.id]?.every);
+      const maxEvery = Number.isFinite(every) && every >= 2 && every <= 50 ? every : 6;
+      return Number.isFinite(v) && v >= 1 ? Math.min(v, maxEvery) : 1;
+    } catch {
+      return 1;
+    }
+  });
+  const [knitTipCode, setKnitTipCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const map = JSON.parse(localStorage.getItem('kw-knit-cycle-v1') || '{}');
+      const entry = map?.[doc.id];
+      const every = Number.isFinite(Number(entry?.every)) && Number(entry.every) >= 2 && Number(entry.every) <= 50 ? Number(entry.every) : 6;
+      const current = Number.isFinite(Number(entry?.current)) && Number(entry.current) >= 1 ? Math.min(Number(entry.current), every) : 1;
+      setCycleEvery(every);
+      setCycleCurrent(current);
+    } catch {
+      setCycleEvery(6);
+      setCycleCurrent(1);
+    }
+  }, [doc.id]);
+
+  useEffect(() => {
+    try {
+      const map = JSON.parse(localStorage.getItem('kw-knit-cycle-v1') || '{}');
+      map[doc.id] = { every: cycleEvery, current: cycleCurrent };
+      localStorage.setItem('kw-knit-cycle-v1', JSON.stringify(map));
+    } catch {
+      // ignore storage errors
+    }
+  }, [doc.id, cycleEvery, cycleCurrent]);
 
   const effectiveTool: ToolType = spaceHeld ? 'h' : altHeld ? 'i' : tool;
 
   useEffect(() => {
     setDoneStepIdxs([]);
+    setKnitTipCode(null);
   }, [doc.id, doc.trk]);
 
   useEffect(() => {
-    if (!activeDrawer && !commandOpen && !pendingStamp && !topMenuOpen && !customStitchModalOpen && !gridEditorModalOpen) return;
+    if (!activeDrawer && !commandOpen && !pendingStamp && !topMenuOpen && !customStitchModalOpen && !gridEditorModalOpen && !inspectorModalOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (commandOpen) setCommandOpen(false);
         else if (topMenuOpen) setTopMenuOpen(false);
         else if (customStitchModalOpen) setCustomStitchModalOpen(false);
         else if (gridEditorModalOpen) setGridEditorModalOpen(false);
+        else if (inspectorModalOpen) setInspectorModalOpen(false);
         else if (pendingStamp) setPendingStamp(null);
         else if (activeDrawer) setActiveDrawer(null);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeDrawer, commandOpen, pendingStamp, topMenuOpen, customStitchModalOpen, gridEditorModalOpen]);
+  }, [activeDrawer, commandOpen, pendingStamp, topMenuOpen, customStitchModalOpen, gridEditorModalOpen, inspectorModalOpen]);
 
   // Global Figma/Photoshop-grade hotkeys: Tab = Zen Mode, Ctrl/Cmd+K = Command Palette, Space hold = Pan, Alt hold = Pipette
   useEffect(() => {
@@ -401,7 +454,7 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
         return;
       }
 
-      if (isTypingTarget(e.target) || activeDrawer || commandOpen || customStitchModalOpen || gridEditorModalOpen) return;
+      if (isTypingTarget(e.target) || activeDrawer || commandOpen || customStitchModalOpen || gridEditorModalOpen || inspectorModalOpen) return;
 
       if (e.key === 'Tab' && !knitMode) {
         e.preventDefault();
@@ -438,7 +491,7 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [activeDrawer, commandOpen, customStitchModalOpen, gridEditorModalOpen, knitMode]);
+  }, [activeDrawer, commandOpen, customStitchModalOpen, gridEditorModalOpen, inspectorModalOpen, knitMode]);
 
   const [cursor, setCursor] = useState<{ r: number; k: number }>({ r: 0, k: 0 });
   const [selection, setSelection] = useState<SelectionRect | null>(null);
@@ -499,6 +552,7 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
   const isDrawingRef = useRef(false);
   const lastCellRef = useRef<[number, number] | null>(null);
   const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const knitTapRef = useRef<{ pointerId: number; x: number; y: number; startedAt: number; r: number } | null>(null);
   const pinchBaseRef = useRef<{ dist: number; zoom: number; midX: number; midY: number; sl: number; st: number } | null>(null);
   const touchStrokeRef = useRef<{
     baseDoc: KnitDocument;
@@ -739,7 +793,7 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
       allStitches,
       resolveChartTheme('screen')
     );
-  }, [doc.grid, doc.sy, doc.pal, doc.cols, doc.rows, doc.gauge, repCount, allStitches, theme, activeDrawer]);
+  }, [doc.grid, doc.sy, doc.pal, doc.cols, doc.rows, doc.gauge, repCount, allStitches, theme, activeDrawer, designerSection, leftCompact]);
 
   const okCell = (r: number, k: number) => r >= 0 && k >= 0 && r < doc.rows && k < doc.cols;
 
@@ -927,7 +981,23 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
       return;
     }
 
-    if (knitMode) return;
+    if (knitMode) {
+      if (activePointersRef.current.size === 1) {
+        const cell = getCellFromPointer(e.clientX, e.clientY);
+        if (cell) {
+          knitTapRef.current = {
+            pointerId: e.pointerId,
+            x: e.clientX,
+            y: e.clientY,
+            startedAt: performance.now(),
+            r: cell[0],
+          };
+        }
+      } else {
+        knitTapRef.current = null;
+      }
+      return;
+    }
 
     // Middle mouse, Hand tool / Space-hold drag-to-pan, OR touch finger when Stylus-only palm-rejection is enabled
     if ((effectiveTool === 'h' || e.button === 1 || (stylusOnly && e.pointerType === 'touch')) && paperRef.current) {
@@ -1148,6 +1218,36 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
   const handlePointerUpOrCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
     activePointersRef.current.delete(e.pointerId);
     if (activePointersRef.current.size < 2) pinchBaseRef.current = null;
+    if (knitMode && knitTapRef.current?.pointerId === e.pointerId && e.type === 'pointerup') {
+      const tap = knitTapRef.current;
+      knitTapRef.current = null;
+      const dist = Math.hypot(e.clientX - tap.x, e.clientY - tap.y);
+      if (dist < 8 && performance.now() - tap.startedAt < 320) {
+        const clickedRowNum = doc.rows - tap.r;
+        if (clickedRowNum >= 1 && clickedRowNum <= doc.rows) {
+          if (clickedRowNum === doc.trk) {
+            const nextRow = doc.trk >= doc.rows ? 1 : doc.trk + 1;
+            onChangeDoc({ ...doc, trk: nextRow, updatedAt: Date.now() });
+            setCycleCurrent((c) => (c >= cycleEvery ? 1 : c + 1));
+          } else {
+            onChangeDoc({ ...doc, trk: clickedRowNum, updatedAt: Date.now() });
+            setStatusMsg(lang === 'hu' ? `${clickedRowNum}. sor kijelölve` : `Row ${clickedRowNum} selected`);
+          }
+          if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+            try {
+              navigator.vibrate(10);
+            } catch {
+              // ignore haptic errors
+            }
+          }
+        }
+      }
+      return;
+    }
+    if (knitMode) {
+      knitTapRef.current = null;
+      return;
+    }
     if (e.pointerType === 'touch') {
       setHoverHud(null);
       setTouchLoupe(null);
@@ -1268,10 +1368,12 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
         e.preventDefault();
         const nextRow = doc.trk >= doc.rows ? 1 : doc.trk + 1;
         onChangeDoc({ ...doc, trk: nextRow, updatedAt: Date.now() });
+        setCycleCurrent((c) => (c >= cycleEvery ? 1 : c + 1));
       } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
         e.preventDefault();
         const prevRow = doc.trk <= 1 ? doc.rows : doc.trk - 1;
         onChangeDoc({ ...doc, trk: prevRow, updatedAt: Date.now() });
+        setCycleCurrent((c) => (c <= 1 ? cycleEvery : c - 1));
       }
       return;
     }
@@ -1866,17 +1968,65 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
   const activeRowAnalysis = analysis.rows.find((r) => r.rowNum === activeCursorRow);
   const activeLiveRow = livePatternRows.find((r) => r.rowNum === activeCursorRow);
 
+  const scrollToChartRow = useCallback(
+    (rowNum: number) => {
+      const container = paperRef.current;
+      const canvas = canvasRef.current;
+      if (!container || !canvas || rowNum < 1 || rowNum > doc.rows) return;
+      const margin = view === 'g' ? CHART_MARGIN : 12;
+      const [, h] = calcCellDims(doc.cols, doc.rows, doc.gauge, zoom, margin);
+      const rIdx = doc.rows - rowNum;
+      const rowTopInCanvas = margin + rIdx * h;
+      const scaleY = canvas.getBoundingClientRect().height / Math.max(1, canvas.height);
+      const canvasOffsetTop = canvas.offsetTop;
+      const targetCenter = canvasOffsetTop + (rowTopInCanvas + h / 2) * scaleY;
+      const desiredTop = Math.max(0, targetCenter - container.clientHeight / 2);
+      container.scrollTo({ top: desiredTop, behavior: 'smooth' });
+    },
+    [doc.cols, doc.rows, doc.gauge, zoom, view]
+  );
+
+  useEffect(() => {
+    if (!knitMode || doc.trk < 1 || doc.trk > doc.rows) return;
+    const id = window.requestAnimationFrame(() => scrollToChartRow(doc.trk));
+    return () => window.cancelAnimationFrame(id);
+  }, [knitMode, doc.trk, doc.rows, scrollToChartRow]);
+
+  const jumpToFirstIssue = useCallback(() => {
+    const targetRow = analysis.mismatchRows[0] ?? analysis.floatRows[0];
+    if (!targetRow) return;
+    const rIdx = Math.max(0, Math.min(doc.rows - 1, doc.rows - targetRow));
+    setCursor((prev) => ({ ...prev, r: rIdx }));
+    setTouchSheet(null);
+    setInspectorModalOpen(true);
+    window.requestAnimationFrame(() => scrollToChartRow(targetRow));
+  }, [analysis.mismatchRows, analysis.floatRows, doc.rows, scrollToChartRow]);
+
   const cycleReached = cycleCurrent >= cycleEvery;
   const advanceKnitRow = useCallback(() => {
     const nextRow = doc.trk >= doc.rows ? 1 : doc.trk + 1;
     onChangeDoc({ ...doc, trk: nextRow, updatedAt: Date.now() });
     setCycleCurrent((c) => (c >= cycleEvery ? 1 : c + 1));
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(10);
+      } catch {
+        // ignore haptic errors
+      }
+    }
   }, [doc, onChangeDoc, cycleEvery]);
 
   const retreatKnitRow = useCallback(() => {
     const prevRow = doc.trk <= 1 ? doc.rows : doc.trk - 1;
     onChangeDoc({ ...doc, trk: prevRow, updatedAt: Date.now() });
     setCycleCurrent((c) => (c <= 1 ? cycleEvery : c - 1));
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(8);
+      } catch {
+        // ignore haptic errors
+      }
+    }
   }, [doc, onChangeDoc, cycleEvery]);
 
   const dragDims = useMemo(() => {
@@ -1977,9 +2127,9 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
       {
         id: 'grid-editor',
         group: lang === 'hu' ? 'Minta' : 'Pattern',
-        label: lang === 'hu' ? 'Rácsszerkesztő (szöveg és méret)' : 'Grid editor (text and size)',
+        label: lang === 'hu' ? 'Szöveg ↔ Rács szerkesztő' : 'Text ↔ Grid editor',
         run: () => {
-          setGridEditorTab('text');
+          if (!instructionsText.trim()) generateRowInstructions();
           setGridEditorModalOpen(true);
         },
       },
@@ -2002,25 +2152,28 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
         },
       },
       {
-        id: 'toggle-right',
-        group: lang === 'hu' ? 'Nézet' : 'View',
-        label: rightCompact ? (lang === 'hu' ? 'Jobb vizsgáló kinyitása' : 'Open right inspector') : (lang === 'hu' ? 'Jobb vizsgáló bezárása' : 'Close right inspector'),
-        run: () => {
-          setZenMode(false);
-          setRightCompact((v) => !v);
-        },
+        id: 'open-inspector',
+        group: lang === 'hu' ? 'Minta' : 'Pattern',
+        label: lang === 'hu' ? 'Minta és ellenőrzés megnyitása' : 'Open Pattern & Checks',
+        run: () => setInspectorModalOpen(true),
       },
       {
         id: 'fills',
         group: lang === 'hu' ? 'Eszközök' : 'Tools',
-        label: lang === 'hu' ? 'Kitöltés és bélyegzők megnyitása' : 'Open Fills and Stamps',
-        run: () => setActiveDrawer('fills'),
+        label: lang === 'hu' ? 'Kitöltések és motívumok megnyitása' : 'Open Fills & Motifs',
+        run: () => {
+          setPatternSizeOpen(false);
+          setActiveDrawer('fills');
+        },
       },
       {
         id: 'pattern',
         group: lang === 'hu' ? 'Projekt' : 'Pattern',
-        label: lang === 'hu' ? 'Minta, méret, kötéspróba és export' : 'Open Pattern, Size and Export',
-        run: () => setActiveDrawer('pattern'),
+        label: lang === 'hu' ? 'Beállítások és export megnyitása' : 'Open Pattern & Export',
+        run: () => {
+          setPatternSizeOpen(false);
+          setActiveDrawer('pattern');
+        },
       },
       {
         id: 'export-png',
@@ -2088,13 +2241,18 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
         label: theme === 'dark' ? t.toolbar.lightMode : t.toolbar.darkMode,
         run: () => onToggleTheme(),
       },
+      {
+        id: 'lang',
+        group: lang === 'hu' ? 'Megjelenés' : 'Appearance',
+        label: t.toolbar.langTitle,
+        run: () => onToggleLang(),
+      },
     ],
     [
       lang,
       zenMode,
       knitMode,
       leftCompact,
-      rightCompact,
       symbolsCompact,
       t,
       doc,
@@ -2112,6 +2270,7 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
       handleRedo,
       theme,
       onToggleTheme,
+      onToggleLang,
     ]
   );
 
@@ -2124,14 +2283,7 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
   }, [commandItems, commandQuery]);
 
   return (
-    <div
-      className={cn(
-        'w-full flex flex-col',
-        knitMode
-          ? 'min-h-[calc(100dvh-49px)] pb-16 md:pb-0'
-          : 'h-[calc(100dvh-49px)] lg:h-auto lg:min-h-[calc(100vh-49px)] overflow-hidden lg:overflow-visible pb-14 md:pb-0'
-      )}
-    >
+    <div className="w-full h-full min-h-0 flex flex-col gap-1.5 sm:gap-2 overflow-hidden">
       {/* Hidden file inputs kept mounted so triggers work cleanly */}
       <input
         ref={imgFileInputRef}
@@ -2175,94 +2327,77 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
         }}
       />
 
-      {/* Unified Studio Sub-Toolbar (Desktop full controls; Mobile/Tablet quick 1-tap row & clear controls) */}
-      <div className="shrink-0 flex items-center justify-between gap-1 sm:gap-2 border-b border-line bg-surface px-2 sm:px-4 py-1.5">
-        {/* Mobile/Tablet (< lg): Active swatch/fit + 1-tap Row Stepper + 1-tap Clear */}
-        <div className="flex lg:hidden items-center gap-1 sm:gap-1.5 min-w-0 flex-1 overflow-x-auto">
-          {!knitMode ? (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  manualMobileZoomRef.current = false;
-                  setZoom(computeFitZoom());
-                }}
-                title={t.toolbar.fit}
-                aria-label={t.toolbar.fit}
-                className="inline-flex items-center gap-1 sm:gap-1.5 min-h-[34px] rounded-kw-sm border-0 bg-surface-subtle/90 hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none px-1.5 cursor-pointer shrink-0"
-              >
-                <span
-                  className="w-5 h-5 rounded-[2.5px] border border-line-strong flex items-center justify-center font-mono font-bold text-[11px] shrink-0"
-                  style={{
-                    backgroundColor: brushMode === 's' ? 'transparent' : doc.pal[curYarn],
-                    color: brushMode === 's' ? 'inherit' : contrastInk(doc.pal[curYarn] ?? DEFAULT_PALETTE[0]),
-                  }}
-                >
-                  {brushMode !== 'c' && curSym > 0 ? allStitches[curSym]?.glyph : ''}
-                </span>
-                <span className="font-mono text-[11px] font-medium text-ink-muted tabular-nums">
-                  {Math.round(zoom * 100)}%
-                </span>
-              </button>
+      {/* SINGLE LINEAR BREADCRUMB TOP HEADER ISLAND */}
+      <header className="shrink-0 h-11 rounded-kw-lg bg-surface shadow-[var(--kw-island-light),var(--kw-shadow-sm)] px-2.5 sm:px-3.5 flex items-center justify-between gap-2">
+        {/* Left: Breadcrumb (Knit Workshop / Pattern name · dimensions · cm) + issue badge */}
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <span className="hidden sm:inline text-xs font-medium text-ink-muted shrink-0">
+            Knit Workshop
+          </span>
+          <span className="hidden sm:inline text-xs text-ink-muted/50 shrink-0">/</span>
+          <button
+            type="button"
+            onClick={onOpenLibrary}
+            title={lang === 'hu' ? 'Minták megnyitása / váltás' : 'Open or switch pattern'}
+            className="text-xs sm:text-sm font-semibold text-ink hover:text-fn-file-ink truncate max-w-[130px] sm:max-w-[200px] cursor-pointer transition-colors"
+          >
+            {doc.nm}
+          </button>
+          <span className="text-xs text-ink-muted/50 shrink-0">·</span>
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+                onChangeDesignerSection('canvas');
+                setLeftCompact(false);
+                setZenMode(false);
+              } else {
+                setPatternSizeOpen(true);
+                setActiveDrawer('pattern');
+              }
+            }}
+            title={`${lang === 'hu' ? 'Vászon mérete és kötéspróba' : 'Canvas size & gauge'} · ${formatDimensionsCm(doc.cols, doc.rows, doc.gauge)}`}
+            className="font-mono text-[11px] font-medium text-ink-muted hover:text-ink tabular-nums shrink-0 cursor-pointer transition-colors"
+          >
+            {doc.cols}×{doc.rows}
+            <span className="hidden xl:inline"> · {formatDimensionsCm(doc.cols, doc.rows, doc.gauge)}</span>
+          </button>
 
-              {/* 1-Tap Row Count Stepper */}
-              <div
-                className="inline-flex items-center gap-0.5 rounded-kw-sm bg-surface-subtle/85 p-0.5 shrink-0"
-                role="group"
-                aria-label={t.size.rows}
-              >
-                <button
-                  type="button"
-                  disabled={doc.rows <= 2}
-                  onClick={() => handleEdgeRow('top', 'remove')}
-                  aria-label={t.size.delRow}
-                  title={t.size.delRow}
-                  className="min-h-[30px] min-w-[26px] rounded-[2.5px] border-0 bg-surface flex items-center justify-center text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none disabled:opacity-35 cursor-pointer"
-                >
-                  <Minus className="w-3.5 h-3.5" />
-                </button>
-                <span className="px-1 font-mono text-[11px] font-semibold text-ink tabular-nums whitespace-nowrap">
-                  {doc.rows} {lang === 'hu' ? 'sor' : 'r'}
-                </span>
-                <button
-                  type="button"
-                  disabled={doc.rows >= 400}
-                  onClick={() => handleEdgeRow('top', 'add')}
-                  aria-label={t.size.insertRow}
-                  title={t.size.insertRow}
-                  className="min-h-[30px] min-w-[26px] rounded-[2.5px] border-0 bg-surface flex items-center justify-center text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none disabled:opacity-35 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              {/* 1-Tap Clear Pattern */}
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={handleClearPattern}
-                title={lang === 'hu' ? 'Minta törlése egy gombnyomással' : 'Clear pattern with one tap'}
-                aria-label={lang === 'hu' ? 'Minta törlése' : 'Clear pattern'}
-                className="min-h-[34px] min-w-[34px] sm:min-w-0 px-2 text-xs font-semibold shrink-0"
-              >
-                <Eraser className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden sm:inline">{lang === 'hu' ? 'Törlés' : 'Clear'}</span>
-              </Button>
-            </>
-          ) : (
-            <span className="text-xs font-semibold text-ink truncate">
-              {doc.nm} · {doc.trk || 1}/{doc.rows}
-            </span>
+          {(analysis.mismatchRows.length > 0 || analysis.floatRows.length > 0) && (
+            <Button
+              variant={analysis.mismatchRows.length > 0 ? 'danger' : 'secondary'}
+              size="sm"
+              fn={analysis.mismatchRows.length > 0 ? 'danger' : 'file'}
+              onClick={jumpToFirstIssue}
+              title={
+                analysis.mismatchRows.length > 0
+                  ? lang === 'hu'
+                    ? `Szemszám-hiba (${analysis.mismatchRows[0]}. sor) — kattints az ellenőrzéshez`
+                    : `Stitch count error (row ${analysis.mismatchRows[0]}) — click to inspect`
+                  : lang === 'hu'
+                  ? `Hosszú lebegő szál (${analysis.floatRows[0]}. sor) — kattints a részletekért`
+                  : `Long float warning (row ${analysis.floatRows[0]}) — click to inspect`
+              }
+              className="min-h-[28px] px-2 font-mono text-[11px] font-semibold tabular-nums shrink-0"
+            >
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {analysis.mismatchRows.length > 0
+                  ? `${analysis.mismatchRows.length}`
+                  : `${analysis.floatRows.length}`}
+              </span>
+            </Button>
           )}
         </div>
 
-        {/* Desktop (lg+): Full quick controls */}
-        <div className="hidden lg:flex flex-wrap items-center gap-1">
+        {/* Center (Desktop lg+): Calm Linear view & zoom controls */}
+        <div className="hidden lg:flex items-center gap-1 min-w-0">
           {!knitMode && (
             <>
               <Button
                 variant="icon"
-                size="icon"
+                size="iconSm"
+                fn="draw"
                 disabled={undoStack.length === 0}
                 onClick={handleUndo}
                 title={`${t.toolbar.undo} (Ctrl+Z)`}
@@ -2272,7 +2407,8 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
               </Button>
               <Button
                 variant="icon"
-                size="icon"
+                size="iconSm"
+                fn="draw"
                 disabled={redoStack.length === 0}
                 onClick={handleRedo}
                 title={`${t.toolbar.redo} (Ctrl+Y)`}
@@ -2280,25 +2416,25 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
               >
                 <Redo2 className="w-4 h-4" />
               </Button>
-
-              <span className="h-4 w-px bg-line mx-1.5" aria-hidden="true" />
             </>
           )}
 
           <Button
             variant="icon"
-            size="icon"
+            size="iconSm"
+            fn="canvas"
             onClick={() => setZoom((z) => Math.max(0.15, z / 1.25))}
             aria-label={t.toolbar.zoomOut}
           >
             <ZoomOut className="w-4 h-4" />
           </Button>
-          <span className="min-w-[46px] text-center font-mono text-xs font-medium tabular-nums text-ink-secondary">
+          <span className="min-w-[38px] text-center font-mono text-[11px] font-semibold tabular-nums text-ink-secondary shrink-0">
             {Math.round(zoom * 100)}%
           </span>
           <Button
             variant="icon"
-            size="icon"
+            size="iconSm"
+            fn="canvas"
             onClick={() => setZoom((z) => Math.min(3, z * 1.25))}
             aria-label={t.toolbar.zoomIn}
           >
@@ -2307,127 +2443,185 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
           <Button
             variant="ghost"
             size="sm"
+            fn="canvas"
             onClick={() => {
               manualMobileZoomRef.current = false;
               setZoom(computeFitZoom());
             }}
+            className="min-h-[28px] px-2 text-xs"
           >
             {t.toolbar.fit}
           </Button>
 
-          <span className="h-4 w-px bg-line mx-1.5 hidden sm:inline-block" aria-hidden="true" />
-
-          <SegmentedControl>
-            <ToggleButton layout="seg" tone="neutral" pressed={view === 'g'} onClick={() => setView('g')}>
+          <SegmentedControl className="shrink-0">
+            <ToggleButton layout="seg" tone="neutral" fn="canvas" pressed={view === 'g'} onClick={() => setView('g')}>
               {t.toolbar.grid}
             </ToggleButton>
-            <ToggleButton layout="seg" tone="neutral" pressed={view === 'k'} onClick={() => setView('k')}>
+            <ToggleButton layout="seg" tone="neutral" fn="canvas" pressed={view === 'k'} onClick={() => setView('k')}>
               {t.toolbar.knitted}
             </ToggleButton>
           </SegmentedControl>
 
           <Button
-            variant={showYarnLetters ? 'primary' : 'ghost'}
+            variant={showYarnLetters ? 'soft' : 'ghost'}
             size="sm"
+            fn="canvas"
             aria-pressed={showYarnLetters}
             onClick={() => setShowYarnLetters((v) => !v)}
-            title={lang === 'hu' ? 'Fonalbetűk (A/B/C) mutatása a rácson (színvak-barát)' : 'Show yarn letters (A/B/C) inside cells'}
+            title={lang === 'hu' ? 'Fonalbetűk (A/B/C) mutatása a rácson' : 'Show yarn letters (A/B/C) inside cells'}
+            className="min-h-[28px] px-2"
           >
             <span className="font-mono font-semibold text-xs">A/B</span>
           </Button>
 
           {!knitMode && (
-            <>
-              <span className="h-4 w-px bg-line mx-1" aria-hidden="true" />
-
-              {/* Desktop 1-Tap Row Stepper & Clear Pattern */}
-              <div
-                className="inline-flex items-center gap-0.5 rounded-kw-sm bg-surface-subtle/85 p-0.5"
-                role="group"
-                aria-label={t.size.rows}
-              >
-                <button
-                  type="button"
-                  disabled={doc.rows <= 2}
-                  onClick={() => handleEdgeRow('top', 'remove')}
-                  aria-label={t.size.delRow}
-                  title={t.size.delRow}
-                  className="min-h-[28px] min-w-[26px] rounded-[2.5px] border-0 bg-surface flex items-center justify-center text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none disabled:opacity-35 cursor-pointer"
-                >
-                  <Minus className="w-3.5 h-3.5" />
-                </button>
-                <span className="px-1.5 font-mono text-xs font-semibold text-ink tabular-nums whitespace-nowrap">
-                  {doc.rows} {lang === 'hu' ? 'sor' : 'rows'}
-                </span>
-                <button
-                  type="button"
-                  disabled={doc.rows >= 400}
-                  onClick={() => handleEdgeRow('top', 'add')}
-                  aria-label={t.size.insertRow}
-                  title={t.size.insertRow}
-                  className="min-h-[28px] min-w-[26px] rounded-[2.5px] border-0 bg-surface flex items-center justify-center text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none disabled:opacity-35 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={handleClearPattern}
-                title={lang === 'hu' ? 'Minta törlése egy gombnyomással' : 'Clear pattern'}
-              >
-                <Eraser className="w-3.5 h-3.5 shrink-0" />
-                <span>{lang === 'hu' ? 'Törlés' : 'Clear'}</span>
-              </Button>
-
-              <Button
-                variant={zenMode ? 'primary' : 'ghost'}
-                size="sm"
-                aria-pressed={zenMode}
-                onClick={() => setZenMode((v) => !v)}
-                title={lang === 'hu' ? 'Zen mód — oldalsávok elrejtése (Tab)' : 'Zen mode — hide sidebars (Tab)'}
-              >
-                {zenMode ? <Minimize2 className="w-3.5 h-3.5 shrink-0" /> : <Maximize2 className="w-3.5 h-3.5 shrink-0" />}
-                <span className="hidden xl:inline">{lang === 'hu' ? 'Zen' : 'Zen'}</span>
-              </Button>
-            </>
+            <Button
+              variant={zenMode ? 'soft' : 'ghost'}
+              size="sm"
+              fn="canvas"
+              aria-pressed={zenMode}
+              onClick={() => setZenMode((v) => !v)}
+              title={lang === 'hu' ? 'Zen mód — oldalsávok elrejtése (Tab)' : 'Zen mode — hide sidebars (Tab)'}
+              aria-label={lang === 'hu' ? 'Zen mód' : 'Zen mode'}
+              className="min-h-[28px] px-2"
+            >
+              {zenMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </Button>
           )}
         </div>
 
+        {/* Right: Quick Checks, Ctrl+K, Műveletek menu, Knit Mode */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {!knitMode && (
+            <Button
+              variant={inspectorModalOpen ? 'soft' : 'ghost'}
+              size="sm"
+              fn="knit"
+              aria-expanded={inspectorModalOpen}
+              onClick={() => setInspectorModalOpen(true)}
+              title={t.toolbar.rightPanel}
+              className="hidden md:inline-flex min-h-[30px] px-2.5"
+            >
+              <ClipboardCheck className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden xl:inline">{lang === 'hu' ? 'Ellenőrzés' : 'Checks'}</span>
+            </Button>
+          )}
+
+          <Button
+            variant="ghost"
+            size="sm"
+            fn="file"
+            onClick={() => {
+              setCommandQuery('');
+              setCommandOpen(true);
+            }}
+            title={lang === 'hu' ? 'Parancspaletta (Ctrl+K)' : 'Command Palette (Ctrl+K)'}
+            aria-label={lang === 'hu' ? 'Parancspaletta (Ctrl+K)' : 'Command Palette (Ctrl+K)'}
+            className="hidden xl:inline-flex min-h-[30px] px-2"
+          >
+            <Command className="w-3.5 h-3.5 shrink-0" />
+            <span className="font-mono text-[11px] font-medium">Ctrl+K</span>
+          </Button>
+
           {!knitMode && (
             <div ref={topMenuRef} className="relative">
               <Button
-                variant={topMenuOpen ? 'primary' : 'secondary'}
+                variant={topMenuOpen ? 'soft' : 'secondary'}
                 size="sm"
+                fn="file"
                 aria-haspopup="menu"
                 aria-expanded={topMenuOpen}
-                aria-label={lang === 'hu' ? 'Menü' : 'Menu'}
+                aria-label={lang === 'hu' ? 'Műveletek' : 'Actions'}
                 onClick={() => setTopMenuOpen((v) => !v)}
-                title={
-                  lang === 'hu'
-                    ? 'Menü — zárt panelek mellett is elérhető műveletek'
-                    : 'Menu — tools and editors accessible when panels are closed'
-                }
-                className="min-h-[34px] px-2 sm:px-2.5"
+                className="min-h-[30px] px-2 sm:px-2.5"
               >
                 <Menu className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden sm:inline">{lang === 'hu' ? 'Menü' : 'Menu'}</span>
+                <span className="hidden sm:inline">{lang === 'hu' ? 'Műveletek' : 'Actions'}</span>
                 <ChevronDown className={cn('w-3.5 h-3.5 shrink-0 transition-transform duration-150', topMenuOpen && 'rotate-180')} />
               </Button>
 
               {topMenuOpen && (
                 <div
                   role="menu"
-                  aria-label={lang === 'hu' ? 'Munkaterület menü' : 'Workspace menu'}
+                  aria-label={lang === 'hu' ? 'Munkaterület műveletek' : 'Workspace actions'}
                   style={{
                     left: topMenuPos.left,
                     top: topMenuPos.top,
                     maxHeight: topMenuPos.maxHeight,
                   }}
-                  className="fixed w-[min(272px,calc(100vw-16px))] overflow-y-auto rounded-kw-md border border-line-strong bg-surface shadow-kw-lg py-1.5 z-[var(--kw-z-modal)]"
+                  className="fixed w-[min(272px,calc(100vw-16px))] overflow-y-auto rounded-kw-lg border-0 bg-surface shadow-[var(--kw-island-light),var(--kw-shadow-lg)] py-1.5 z-[var(--kw-z-modal)]"
                 >
+                  <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                    {lang === 'hu' ? 'Minta és szerkesztés' : 'Pattern & Editors'}
+                  </div>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setTopMenuOpen(false);
+                      onOpenLibrary();
+                    }}
+                    className="md:hidden w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left text-xs font-medium text-ink hover:bg-surface-hover cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <FolderOpen className="w-4 h-4 text-fn-file-ink shrink-0" />
+                      <span className="truncate">{lang === 'hu' ? 'Mintáim' : 'My Patterns'}</span>
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setTopMenuOpen(false);
+                      setPatternSizeOpen(false);
+                      setActiveDrawer('fills');
+                    }}
+                    className="md:hidden w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left text-xs font-medium text-ink hover:bg-surface-hover cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <PaintBucket className="w-4 h-4 text-fn-draw-ink shrink-0" />
+                      <span className="truncate">{lang === 'hu' ? 'Kitöltések és motívumok' : 'Fills & Motifs'}</span>
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setTopMenuOpen(false);
+                      setPatternSizeOpen(false);
+                      setActiveDrawer('pattern');
+                    }}
+                    className="w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left text-xs font-medium text-ink hover:bg-surface-hover cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <SlidersHorizontal className="w-4 h-4 text-fn-file-ink shrink-0" />
+                      <span className="truncate">{lang === 'hu' ? 'Beállítások és export' : 'Pattern & Export'}</span>
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setTopMenuOpen(false);
+                      if (!instructionsText.trim()) generateRowInstructions();
+                      setGridEditorModalOpen(true);
+                    }}
+                    className="w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left text-xs font-medium text-ink hover:bg-surface-hover cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <FileCode2 className="w-4 h-4 text-fn-file-ink shrink-0" />
+                      <span className="truncate">{lang === 'hu' ? 'Szöveg ↔ Rács' : 'Text ↔ Grid'}</span>
+                    </span>
+                    <ArrowUpRight className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                  </button>
+
                   <button
                     type="button"
                     role="menuitem"
@@ -2438,7 +2632,7 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                     className="w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left text-xs font-medium text-ink hover:bg-surface-hover cursor-pointer"
                   >
                     <span className="flex items-center gap-2 min-w-0">
-                      <PlusCircle className="w-4 h-4 text-ink-muted shrink-0" />
+                      <PlusCircle className="w-4 h-4 text-fn-draw-ink shrink-0" />
                       <span className="truncate">{t.panels.addCustomStitch}</span>
                     </span>
                     <ArrowUpRight className="w-3.5 h-3.5 text-ink-muted shrink-0" />
@@ -2449,118 +2643,22 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                     role="menuitem"
                     onClick={() => {
                       setTopMenuOpen(false);
-                      if (!instructionsText.trim()) generateRowInstructions();
-                      setGridEditorTab('text');
-                      setGridEditorModalOpen(true);
+                      setInspectorModalOpen(true);
                     }}
                     className="w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left text-xs font-medium text-ink hover:bg-surface-hover cursor-pointer"
                   >
                     <span className="flex items-center gap-2 min-w-0">
-                      <FileCode2 className="w-4 h-4 text-ink-muted shrink-0" />
-                      <span className="truncate">{lang === 'hu' ? 'Rácsszerkesztő' : 'Grid editor'}</span>
+                      <ClipboardCheck className="w-4 h-4 text-fn-knit-ink shrink-0" />
+                      <span className="truncate">{t.toolbar.rightPanel}</span>
                     </span>
                     <ArrowUpRight className="w-3.5 h-3.5 text-ink-muted shrink-0" />
                   </button>
 
-                  <div className="my-1 border-t border-line" role="separator" />
+                  <div className="my-1 mx-2 h-px bg-surface-recessed" role="separator" />
 
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setTopMenuOpen(false);
-                      setActiveDrawer('fills');
-                    }}
-                    className="w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left text-xs font-medium text-ink hover:bg-surface-hover cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <PaintBucket className="w-4 h-4 text-ink-muted shrink-0" />
-                      <span className="truncate">{lang === 'hu' ? 'Kitöltés és bélyegzők' : 'Fills and Stamps'}</span>
-                    </span>
-                    <ChevronRight className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setTopMenuOpen(false);
-                      setActiveDrawer('pattern');
-                    }}
-                    className="w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left text-xs font-medium text-ink hover:bg-surface-hover cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <SlidersHorizontal className="w-4 h-4 text-ink-muted shrink-0" />
-                      <span className="truncate">{lang === 'hu' ? 'Minta, méret és export' : 'Pattern, Size and Export'}</span>
-                    </span>
-                    <ChevronRight className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-                  </button>
-
-                  <div className="hidden lg:block my-1 border-t border-line" role="separator" />
-
-                  <div className="hidden lg:block px-3 py-1 text-[11px] font-semibold text-ink-muted">
-                    {t.panels.pencil}
+                  <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                    {lang === 'hu' ? 'Panelek és megjelenés' : 'Panels & Appearance'}
                   </div>
-                  {(
-                    [
-                      ['b', t.panels.both, Layers],
-                      ['c', t.panels.yarnOnly, Palette],
-                      ['s', t.panels.stitchOnly, Type],
-                    ] as const
-                  ).map(([m, label, Icon]) => {
-                    const active = brushMode === m;
-                    return (
-                      <button
-                        key={`menu-bm-${m}`}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={active}
-                        onClick={() => setBrushMode(m)}
-                        className={cn(
-                          'hidden lg:flex w-full items-center justify-between gap-2.5 px-3 py-1.5 text-left text-xs cursor-pointer',
-                          active ? 'bg-surface-hover font-semibold text-ink' : 'text-ink-secondary hover:bg-surface-hover hover:text-ink'
-                        )}
-                      >
-                        <span className="flex items-center gap-2">
-                          <Icon className="w-3.5 h-3.5 shrink-0" />
-                          <span>{label}</span>
-                        </span>
-                        {active && <Check className="w-3.5 h-3.5 shrink-0 text-ink" />}
-                      </button>
-                    );
-                  })}
-
-                  <div className="hidden lg:block my-1 border-t border-line" role="separator" />
-
-                  <button
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={symX}
-                    onClick={() => setSymX((v) => !v)}
-                    className="hidden lg:flex w-full items-center justify-between gap-2.5 px-3 py-1.5 text-left text-xs font-medium text-ink hover:bg-surface-hover cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2">
-                      <FlipHorizontal2 className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-                      <span>{symX ? (lang === 'hu' ? 'Tükör ↔ be' : 'Mirror ↔ on') : lang === 'hu' ? 'Tükör ↔ ki' : 'Mirror ↔ off'}</span>
-                    </span>
-                    {symX && <Check className="w-3.5 h-3.5 shrink-0 text-ink" />}
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={symY}
-                    onClick={() => setSymY((v) => !v)}
-                    className="hidden lg:flex w-full items-center justify-between gap-2.5 px-3 py-1.5 text-left text-xs font-medium text-ink hover:bg-surface-hover cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2">
-                      <FlipVertical2 className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-                      <span>{symY ? (lang === 'hu' ? 'Tükör ↕ be' : 'Mirror ↕ on') : lang === 'hu' ? 'Tükör ↕ ki' : 'Mirror ↕ off'}</span>
-                    </span>
-                    {symY && <Check className="w-3.5 h-3.5 shrink-0 text-ink" />}
-                  </button>
-
-                  <div className="hidden lg:block my-1 border-t border-line" role="separator" />
 
                   <button
                     type="button"
@@ -2570,18 +2668,18 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                       setLeftCompact((v) => !v);
                       setTopMenuOpen(false);
                     }}
-                    className="hidden lg:flex w-full items-center justify-between gap-2.5 px-3 py-1.5 text-left text-xs font-medium text-ink hover:bg-surface-hover cursor-pointer"
+                    className="hidden md:flex w-full items-center justify-between gap-2.5 px-3 py-1.5 text-left text-xs font-medium text-ink hover:bg-surface-hover cursor-pointer"
                   >
                     <span className="flex items-center gap-2">
-                      {leftCompact ? <PanelLeftOpen className="w-3.5 h-3.5 text-ink-muted shrink-0" /> : <PanelLeftClose className="w-3.5 h-3.5 text-ink-muted shrink-0" />}
+                      <PanelLeftClose className="w-3.5 h-3.5 text-ink-muted shrink-0" />
                       <span>
                         {leftCompact
                           ? lang === 'hu'
                             ? 'Bal eszköztár kinyitása'
-                            : 'Open left panel'
+                            : 'Open Left Panel'
                           : lang === 'hu'
                           ? 'Bal eszköztár bezárása'
-                          : 'Close left panel'}
+                          : 'Close Left Panel'}
                       </span>
                     </span>
                   </button>
@@ -2602,10 +2700,10 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                         {symbolsCompact
                           ? lang === 'hu'
                             ? 'Szemjelek oszlop kinyitása'
-                            : 'Open stitch symbols'
+                            : 'Open Stitch Symbols'
                           : lang === 'hu'
                           ? 'Szemjelek oszlop bezárása'
-                          : 'Close stitch symbols'}
+                          : 'Close Stitch Symbols'}
                       </span>
                     </span>
                   </button>
@@ -2614,41 +2712,63 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                     type="button"
                     role="menuitem"
                     onClick={() => {
-                      setZenMode(false);
-                      setRightCompact((v) => !v);
+                      onToggleTheme();
                       setTopMenuOpen(false);
                     }}
-                    className="hidden lg:flex w-full items-center justify-between gap-2.5 px-3 py-1.5 text-left text-xs font-medium text-ink hover:bg-surface-hover cursor-pointer"
+                    className="md:hidden w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left text-xs font-medium text-ink hover:bg-surface-hover cursor-pointer"
                   >
                     <span className="flex items-center gap-2">
-                      {rightCompact ? <PanelRightOpen className="w-3.5 h-3.5 text-ink-muted shrink-0" /> : <PanelRightClose className="w-3.5 h-3.5 text-ink-muted shrink-0" />}
-                      <span>
-                        {rightCompact
-                          ? lang === 'hu'
-                            ? 'Jobb vizsgáló kinyitása'
-                            : 'Open right panel'
-                          : lang === 'hu'
-                          ? 'Jobb vizsgáló bezárása'
-                          : 'Close right panel'}
-                      </span>
+                      {theme === 'dark' ? <Sun className="w-3.5 h-3.5 text-ink-muted shrink-0" /> : <Moon className="w-3.5 h-3.5 text-ink-muted shrink-0" />}
+                      <span>{theme === 'dark' ? t.toolbar.lightMode : t.toolbar.darkMode}</span>
                     </span>
                   </button>
-
-                  <div className="md:hidden my-1 border-t border-line" role="separator" />
 
                   <button
                     type="button"
                     role="menuitem"
                     onClick={() => {
-                      setIslandsResetCounter((c) => c + 1);
+                      onToggleLang();
                       setTopMenuOpen(false);
                     }}
-                    className="md:hidden w-full flex items-center justify-between gap-2.5 px-3 py-1.5 text-left text-xs font-medium text-ink hover:bg-surface-hover cursor-pointer"
+                    className="md:hidden w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left text-xs font-medium text-ink hover:bg-surface-hover cursor-pointer"
                   >
                     <span className="flex items-center gap-2">
-                      <RotateCcw className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-                      <span>{lang === 'hu' ? 'Lebegő gombok visszaállítása' : 'Reset floating islands'}</span>
+                      <Globe className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                      <span>{t.toolbar.langTitle}</span>
                     </span>
+                    <span className="font-mono text-[10px] text-ink-muted uppercase">{lang}</span>
+                  </button>
+
+                  {quickStartDismissed && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        reopenQuickStart();
+                        setTopMenuOpen(false);
+                      }}
+                      className="w-full flex items-center justify-between gap-2.5 px-3 py-1.5 text-left text-xs font-medium text-ink hover:bg-surface-hover cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Eye className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                        <span>{lang === 'hu' ? 'Kezdő lépések sáv mutatása' : 'Show Quick Start bar'}</span>
+                      </span>
+                    </button>
+                  )}
+
+                  <div className="my-1 mx-2 h-px bg-surface-recessed" role="separator" />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setTopMenuOpen(false);
+                      handleClearPattern();
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-left text-xs font-medium text-fn-danger-ink hover:bg-fn-danger-soft cursor-pointer"
+                  >
+                    <Eraser className="w-3.5 h-3.5 shrink-0" />
+                    <span>{lang === 'hu' ? 'Üres vászon (minta törlése)' : 'Clear all (blank canvas)'}</span>
                   </button>
                 </div>
               )}
@@ -2656,50 +2776,9 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
           )}
 
           <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              setCommandQuery('');
-              setCommandOpen(true);
-            }}
-            title={lang === 'hu' ? 'Parancspaletta (Ctrl+K)' : 'Command Palette (Ctrl+K)'}
-            className="hidden lg:inline-flex"
-          >
-            <Command className="w-3.5 h-3.5 shrink-0 text-ink-muted" />
-            <span className="font-mono text-[11px] text-ink-muted">Ctrl+K</span>
-          </Button>
-
-          {!knitMode && (
-            <>
-              <Button
-                variant={activeDrawer === 'fills' ? 'primary' : 'secondary'}
-                size="sm"
-                aria-pressed={activeDrawer === 'fills'}
-                onClick={() => setActiveDrawer((d) => (d === 'fills' ? null : 'fills'))}
-                className="hidden lg:inline-flex"
-              >
-                <PaintBucket className="w-3.5 h-3.5 shrink-0" />
-                <span>{lang === 'hu' ? 'Kitöltés és bélyegzők' : 'Fills and Stamps'}</span>
-                <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-65" />
-              </Button>
-
-              <Button
-                variant={activeDrawer === 'pattern' ? 'primary' : 'secondary'}
-                size="sm"
-                aria-pressed={activeDrawer === 'pattern'}
-                onClick={() => setActiveDrawer((d) => (d === 'pattern' ? null : 'pattern'))}
-                className="hidden lg:inline-flex"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-                <span>{lang === 'hu' ? 'Minta, méret és export' : 'Pattern, Size and Export'}</span>
-                <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-65" />
-              </Button>
-            </>
-          )}
-
-          <Button
             variant={knitMode ? 'primary' : 'secondary'}
             size="sm"
+            fn="knit"
             aria-pressed={knitMode}
             onClick={() => {
               const next = !knitMode;
@@ -2712,7 +2791,7 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
             }}
             title={knitMode ? t.toolbar.exitKnitModeHint : t.toolbar.knitModeHint}
             aria-label={knitMode ? t.toolbar.exitKnitModeHint : t.toolbar.knitModeHint}
-            className="min-h-[34px] px-2 sm:px-2.5"
+            className="min-h-[30px] px-2.5 font-semibold"
           >
             {knitMode ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
             <span className={knitMode ? 'inline' : 'hidden sm:inline'}>
@@ -2720,105 +2799,95 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
             </span>
           </Button>
 
-          <span className="h-4 w-px bg-line mx-0.5 hidden md:inline-block" aria-hidden="true" />
-
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onToggleTheme}
-            aria-pressed={theme === 'dark'}
-            title={theme === 'dark' ? t.toolbar.lightMode : t.toolbar.darkMode}
-            aria-label={theme === 'dark' ? t.toolbar.lightMode : t.toolbar.darkMode}
-            className="hidden md:inline-flex"
-          >
-            {theme === 'dark' ? <Sun className="w-4 h-4 text-ink" /> : <Moon className="w-4 h-4 text-ink-muted" />}
-            <span className="hidden xl:inline">{theme === 'dark' ? t.toolbar.lightMode : t.toolbar.darkMode}</span>
-          </Button>
-
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onToggleLang}
-            title={t.toolbar.langTitle}
-            aria-label={t.toolbar.langTitle}
-            className="hidden md:inline-flex font-mono text-xs"
-          >
-            {t.toolbar.langLabel}
-          </Button>
-
           <PWAInstallButton lang={lang} />
         </div>
-      </div>
+      </header>
 
-      {/* Hands-Free Knit Mode Bar (Knit Companion benchmark: tap-to-advance + cycle counter + magic marker) */}
+      {/* Hands-Free Knit Mode Top Context Strip (Borderless Level-2 Island) */}
       {knitMode && (
-        <div className="border-b border-line bg-surface px-4 sm:px-6 py-4 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="text-sm font-bold text-ink">
-              {doc.mode === 'round'
-                ? lang === 'hu'
-                  ? '← Jobbról balra köss · Körben (munka színe)'
-                  : '← Knit right to left · In the round'
-                : isRightToLeft(doc.trk || 1, doc.mode)
-                ? lang === 'hu'
-                  ? '← Jobbról balra köss · Munka színe'
-                  : '← Knit right to left · Right side (RS)'
-                : lang === 'hu'
-                ? '→ Balról jobbra köss · Munka visszája'
-                : '→ Knit left to right · Wrong side (WS)'}
+        <div className="shrink-0 rounded-kw-lg bg-surface shadow-[var(--kw-island-light),var(--kw-shadow-sm)] px-3 sm:px-5 py-2 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-xs sm:text-sm font-bold text-ink truncate">
+                {doc.mode === 'round'
+                  ? lang === 'hu'
+                    ? '← Jobbról balra köss · Körben (színe)'
+                    : '← Knit right to left · Round'
+                  : isRightToLeft(doc.trk || 1, doc.mode)
+                  ? lang === 'hu'
+                    ? '← Jobbról balra köss · Színe'
+                    : '← Knit right to left · RS'
+                  : lang === 'hu'
+                  ? '→ Balról jobbra köss · Visszája'
+                  : '→ Knit left to right · WS'}
+              </span>
+              <span className="hidden md:inline font-mono text-xs text-ink-muted tabular-nums shrink-0">
+                {formatDimensionsCm(doc.cols, doc.rows, doc.gauge)}
+              </span>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <label className="flex items-center gap-1.5 text-xs sm:text-sm font-medium cursor-pointer">
                 <input
                   type="checkbox"
                   checked={dimCompleted}
                   onChange={(e) => setDimCompleted(e.target.checked)}
-                  className="w-5 h-5 accent-neutral-800 dark:accent-neutral-300"
+                  className="w-4 h-4 sm:w-5 sm:h-5 accent-neutral-800 dark:accent-neutral-300"
                 />
-                <span>{t.tracker.dimDone}</span>
+                <span className="hidden sm:inline">{t.tracker.dimDone}</span>
+                <span className="sm:hidden">{lang === 'hu' ? 'Halványít' : 'Dim'}</span>
               </label>
               <ToggleButton
                 layout="inline"
                 tone="success"
+                fn="knit"
                 pressed={wakeActive}
                 onClick={toggleWakeLock}
-                className="min-h-[44px] px-3.5 text-sm bg-surface-subtle text-ink"
+                className="min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3 text-xs sm:text-sm"
               >
                 {wakeActive ? t.tracker.wakeLockOff : t.tracker.wakeLock}
               </ToggleButton>
             </div>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-[1fr_auto] items-center">
+          <div className="grid gap-2 md:grid-cols-[1fr_auto] items-center">
             <div className="space-y-1">
-              <div className="h-2.5 w-full rounded-kw-sm border border-line-strong bg-surface-subtle overflow-hidden">
+              <div className="h-2 w-full rounded-kw-sm bg-fn-knit-soft overflow-hidden">
                 <div
-                  className="h-full bg-accent transition-all duration-200"
+                  className="h-full bg-fn-knit transition-all duration-200"
                   style={{ width: `${Math.min(100, Math.round(((doc.trk || 0) / Math.max(1, doc.rows)) * 100))}%` }}
                 />
               </div>
-              <div className="flex items-center justify-between text-[13px] font-semibold text-ink-secondary tabular-nums">
+              <div className="flex items-center justify-between text-xs font-semibold text-ink-secondary tabular-nums">
                 <span>
                   {lang === 'hu' ? 'Haladás:' : 'Progress:'} {doc.trk || 0} / {doc.rows} {lang === 'hu' ? 'sor' : 'rows'}
                 </span>
-                <span>{Math.min(100, Math.round(((doc.trk || 0) / Math.max(1, doc.rows)) * 100))}%</span>
+                <span className="text-fn-knit-ink font-bold">
+                  {Math.min(100, Math.round(((doc.trk || 0) / Math.max(1, doc.rows)) * 100))}%
+                </span>
               </div>
             </div>
 
-            {/* Secondary Shaping / Repeat Cycle Counter */}
+            {/* Persisted Secondary Shaping / Repeat Cycle Counter */}
             <div
               className={cn(
-                'flex flex-wrap items-center gap-2 rounded-kw-md px-3 py-2 tabular-nums',
-                cycleReached ? 'bg-warning-surface text-warning-fg' : 'border border-line-strong bg-surface-subtle text-ink'
+                'flex flex-wrap items-center gap-1.5 rounded-kw-md px-2.5 py-1.5 tabular-nums',
+                cycleReached ? 'bg-warning-surface text-warning-fg' : 'bg-fn-knit-soft/65 text-ink'
               )}
             >
-              <span className="text-xs font-bold">
+              <span
+                title={
+                  lang === 'hu'
+                    ? 'Ciklusszámláló: szól, amikor pl. szaporítanod vagy csavarnod kell'
+                    : 'Cycle counter: alerts you every N rows for shaping or cable twists'
+                }
+                className="text-xs font-bold"
+              >
                 {lang === 'hu' ? 'Ismétlés:' : 'Cycle:'}
               </span>
-              <span className="font-mono text-base font-extrabold">
+              <span className="font-mono text-sm font-extrabold">
                 {cycleCurrent} / {cycleEvery}
               </span>
-              <label className={cn('inline-flex items-center gap-1 text-xs', cycleReached ? 'text-warning-fg/85' : 'text-ink-secondary')}>
+              <label className={cn('inline-flex items-center gap-1 text-[11px]', cycleReached ? 'text-warning-fg/85' : 'text-ink-secondary')}>
                 <span>{lang === 'hu' ? 'Minden' : 'Every'}</span>
                 <input
                   type="number"
@@ -2831,26 +2900,28 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                     setCycleCurrent((c) => Math.min(c, next));
                   }}
                   aria-label={lang === 'hu' ? 'Ismétlési ciklus hossza' : 'Repeat cycle length'}
-                  className="w-12 rounded-kw-sm border border-line-strong bg-surface px-1.5 py-1 text-center font-mono text-xs font-bold text-ink"
+                  className="w-11 rounded-kw-sm border-0 bg-surface-recessed px-1 py-0.5 text-center font-mono text-xs font-bold text-ink focus:outline-none focus:ring-1 focus:ring-fn-knit"
                 />
               </label>
               <Button
                 variant="secondary"
                 size="sm"
+                fn="knit"
                 onClick={() => setCycleCurrent((c) => (c >= cycleEvery ? 1 : c + 1))}
-                className="min-h-[36px] px-2.5"
+                className="min-h-[30px] px-2"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3 h-3" />
                 <span>1</span>
               </Button>
               <Button
                 variant="secondary"
                 size="sm"
+                fn="knit"
                 onClick={() => setCycleCurrent(1)}
                 aria-label={lang === 'hu' ? 'Ciklus nullázása' : 'Reset cycle'}
-                className="min-h-[36px] px-2"
+                className="min-h-[30px] px-1.5"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-3 h-3" />
               </Button>
               {cycleReached && (
                 <span className="text-xs font-extrabold text-warning-fg">
@@ -2859,405 +2930,576 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
               )}
             </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <Button
-              variant="icon"
-              onClick={retreatKnitRow}
-              className="min-h-[60px] min-w-[68px] rounded-kw-md bg-surface-subtle/90 shadow-[var(--kw-btn-shadow)]"
-              aria-label={t.tracker.prev}
-            >
-              <ChevronLeft className="w-7 h-7" />
-            </Button>
-            <div className="px-4 text-center">
-              <div className="font-mono text-4xl font-bold tabular-nums text-ink">
-                {doc.trk || '–'}
-                <span className="text-base font-semibold text-ink-secondary"> / {doc.rows}</span>
-              </div>
-            </div>
-            <Button
-              variant="primary"
-              size="lg"
-              onClick={advanceKnitRow}
-              className="flex-1 min-h-[60px] text-lg"
-            >
-              <span>{t.tracker.next}</span>
-              <ChevronRight className="w-6 h-6" />
-            </Button>
-          </div>
-
-          {trackerChunks.length > 0 && (
-            <div className="space-y-2">
-              <div className="text-[13px] font-semibold text-ink-secondary">
-                {lang === 'hu'
-                  ? 'Sor lépései sorrendben (koppints rá, ha megkötötted):'
-                  : 'Row steps in order (tap a step to mark it done):'}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {trackerChunks.map((chunk, idx) => {
-                  const done = doneStepIdxs.includes(idx);
-                  const bgHex = chunk.yarnIdx >= 0 ? doc.pal[chunk.yarnIdx] ?? DEFAULT_PALETTE[0] : undefined;
-                  const fgHex = bgHex ? contrastInk(bgHex) : undefined;
-                  const label = lang === 'hu' ? chunk.labelHu : chunk.labelEn;
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      aria-pressed={done}
-                      onClick={() =>
-                        setDoneStepIdxs((prev) => (prev.includes(idx) ? prev.filter((x) => x !== idx) : [...prev, idx]))
-                      }
-                      className={cn(
-                        'inline-flex items-center gap-2.5 min-h-[46px] px-3.5 py-2 rounded-kw-sm border-0 text-base font-bold cursor-pointer transition-opacity',
-                        done
-                          ? 'bg-surface-subtle text-ink-muted line-through opacity-50 shadow-none'
-                          : 'bg-surface text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none'
-                      )}
-                    >
-                      {!chunk.isNoStitch && bgHex ? (
-                        <span
-                          className="w-7 h-7 rounded-kw-sm border border-line-strong flex items-center justify-center font-mono text-sm font-extrabold shrink-0"
-                          style={{ backgroundColor: bgHex, color: fgHex }}
-                        >
-                          {YARN_LETTERS[chunk.yarnIdx]}
-                        </span>
-                      ) : (
-                        <span className="w-7 h-7 rounded-kw-sm bg-surface-subtle flex items-center justify-center font-mono text-sm font-bold shrink-0">
-                          ×
-                        </span>
-                      )}
-                      <span className="tabular-nums">
-                        {chunk.isCableRepeat
-                          ? `${chunk.count > 1 ? `${chunk.count}× ` : ''}${label}`
-                          : `${chunk.count} ${label}`}
-                      </span>
-                      {done && <Check className="w-4 h-4 text-success shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Tap-anywhere-on-banner to advance row + Magic Marker quick filter */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={advanceKnitRow}
-              title={lang === 'hu' ? 'Koppints ide a következő sorra ugráshoz' : 'Tap here to advance to the next row'}
-              className="flex-1 min-w-[220px] text-left font-mono text-xs sm:text-sm font-medium text-ink bg-surface-subtle hover:bg-accent-soft rounded-kw-sm px-3.5 py-2.5 border-0 shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none cursor-pointer"
-            >
-              <span className="font-bold text-accent mr-2">{lang === 'hu' ? 'Koppints →' : 'Tap →'}</span>
-              {trackerText}
-            </button>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-ink-secondary">
-                <Highlighter className="w-3.5 h-3.5 text-accent" />
-                {lang === 'hu' ? 'Jelölő:' : 'Marker:'}
-              </span>
-              {usedLegendStitches
-                .filter((st) => st.idx > 0)
-                .map((st) => {
-                  const active = highlightSym === st.idx;
-                  return (
-                    <button
-                      key={`mk-${st.idx}`}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setHighlightSym((prev) => (prev === st.idx ? null : st.idx))}
-                      className={cn(
-                        'min-h-[38px] px-2.5 rounded-kw-sm border-0 font-mono text-xs font-bold cursor-pointer active:translate-y-[1px] active:shadow-none',
-                        active
-                          ? 'bg-accent text-accent-fg shadow-[var(--kw-btn-shadow-primary)]'
-                          : 'bg-surface-subtle text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)]'
-                      )}
-                    >
-                      {st.glyph} {st.code}
-                    </button>
-                  );
-                })}
-              {(highlightSym !== null || highlightYarn !== null) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setHighlightSym(null);
-                    setHighlightYarn(null);
-                  }}
-                  className="min-h-[38px] px-2.5 rounded-kw-sm border-0 bg-surface-subtle text-xs font-bold text-danger hover:bg-danger-bg shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none cursor-pointer"
-                >
-                  {lang === 'hu' ? 'Törlés' : 'Clear'}
-                </button>
-              )}
-            </div>
-          </div>
         </div>
       )}
 
-      {/* MAIN DOCKED STUDIO WORKSPACE (Desktop 4-column; Tablet docked rails; Phone floating studio) */}
-      <div className="flex flex-row flex-1 items-stretch min-h-0">
-        {/* TABLET LEFT DOCKED STUDIO RAIL (md to < lg, 768px–1023px) */}
-        {!knitMode && !zenMode && (
+      {/* MAIN DOCKED ISLAND WORKSPACE (3-Tier Surface Depth, 6–8px Backdrop Gaps) */}
+      <div className="flex flex-row flex-1 items-stretch min-h-0 gap-1.5 sm:gap-2 overflow-hidden">
+        {/* LEFT CATEGORY LIST ISLAND (Desktop & Tablet md+, controlled by the single Discord outer rail) */}
+        {!knitMode && !zenMode && !leftCompact && (
           <aside
-            aria-label={lang === 'hu' ? 'Tabletes bal eszköztár' : 'Tablet left toolbar'}
-            className="hidden md:flex lg:hidden order-1 shrink-0 w-[62px] border-r border-line bg-surface sticky top-12 h-[calc(100dvh-97px)] flex-col items-center gap-1.5 py-2 px-1.5 overflow-y-auto"
+            aria-label={
+              designerSection === 'tools'
+                ? lang === 'hu'
+                  ? 'Rajzeszközök'
+                  : 'Drawing tools'
+                : designerSection === 'brush'
+                ? lang === 'hu'
+                  ? 'Ecset és tükör'
+                  : 'Brush & mirror'
+                : designerSection === 'fills'
+                ? lang === 'hu'
+                  ? 'Kitöltések és motívumok'
+                  : 'Fills & motifs'
+                : lang === 'hu'
+                ? 'Vászon és export'
+                : 'Canvas & export'
+            }
+            className="hidden md:flex order-1 shrink-0 w-[232px] xl:w-[244px] rounded-kw-lg bg-surface shadow-[var(--kw-island-light),var(--kw-shadow-sm)] flex-col overflow-hidden"
           >
-            {toolButtons.map(({ id, icon: Icon, label }) => (
-              <ToggleButton
-                key={`tb-tool-${id}`}
-                layout="tile"
-                tone="accent"
-                pressed={effectiveTool === id}
-                onClick={() => setTool(id)}
-                title={label}
-                aria-label={label}
-                className="w-full min-h-[44px] py-1"
+            <div className="shrink-0 flex items-center justify-between gap-2 px-3 pt-2.5 pb-2">
+              <h2 className="text-xs font-semibold text-ink truncate">
+                {designerSection === 'tools'
+                  ? lang === 'hu'
+                    ? 'Rajzeszközök'
+                    : 'Drawing tools'
+                  : designerSection === 'brush'
+                  ? lang === 'hu'
+                    ? 'Ecset és tükör'
+                    : 'Brush & mirror'
+                  : designerSection === 'fills'
+                  ? lang === 'hu'
+                    ? 'Kitöltések és motívumok'
+                    : 'Fills & motifs'
+                  : lang === 'hu'
+                  ? 'Vászon és export'
+                  : 'Canvas & export'}
+              </h2>
+              <Button
+                variant="rail"
+                size="rail"
+                fn="draw"
+                onClick={() => setLeftCompact(true)}
+                aria-expanded={true}
+                aria-label={lang === 'hu' ? 'Bal oszlop összecsukása' : 'Collapse left panel'}
+                title={lang === 'hu' ? 'Bal oszlop összecsukása' : 'Collapse left panel'}
               >
-                <Icon className="w-4 h-4" />
-              </ToggleButton>
-            ))}
-
-            <div className="w-full pt-2.5 flex flex-col gap-1">
-              <ToggleButton
-                layout="tile"
-                tone="neutral"
-                pressed={brushMode !== 'b'}
-                onClick={() => setBrushMode(brushMode === 'b' ? 'c' : brushMode === 'c' ? 's' : 'b')}
-                title={
-                  brushMode === 'b'
-                    ? t.panels.both
-                    : brushMode === 'c'
-                    ? t.panels.yarnOnly
-                    : t.panels.stitchOnly
-                }
-                aria-label={`${t.panels.pencil}: ${brushMode === 'b' ? t.panels.both : brushMode === 'c' ? t.panels.yarnOnly : t.panels.stitchOnly}`}
-                className="w-full min-h-[44px] py-1"
-              >
-                {brushMode === 'b' ? (
-                  <Layers className="w-4 h-4" />
-                ) : brushMode === 'c' ? (
-                  <Palette className="w-4 h-4" />
-                ) : (
-                  <Type className="w-4 h-4" />
-                )}
-              </ToggleButton>
-
-              <ToggleButton
-                layout="tile"
-                tone="symmetry"
-                pressed={symX}
-                onClick={() => setSymX((v) => !v)}
-                title={symX ? (lang === 'hu' ? 'Tükör ↔ be' : 'Mirror ↔ on') : lang === 'hu' ? 'Tükör ↔ ki' : 'Mirror ↔ off'}
-                aria-label={symX ? (lang === 'hu' ? 'Tükör ↔ be' : 'Mirror ↔ on') : lang === 'hu' ? 'Tükör ↔ ki' : 'Mirror ↔ off'}
-                className="w-full min-h-[44px] py-1"
-              >
-                <FlipHorizontal2 className="w-4 h-4" />
-              </ToggleButton>
-
-              <ToggleButton
-                layout="tile"
-                tone="symmetry"
-                pressed={symY}
-                onClick={() => setSymY((v) => !v)}
-                title={symY ? (lang === 'hu' ? 'Tükör ↕ be' : 'Mirror ↕ on') : lang === 'hu' ? 'Tükör ↕ ki' : 'Mirror ↕ off'}
-                aria-label={symY ? (lang === 'hu' ? 'Tükör ↕ be' : 'Mirror ↕ on') : lang === 'hu' ? 'Tükör ↕ ki' : 'Mirror ↕ off'}
-                className="w-full min-h-[44px] py-1"
-              >
-                <FlipVertical2 className="w-4 h-4" />
-              </ToggleButton>
-
-              <ToggleButton
-                layout="tile"
-                tone="accent"
-                pressed={stylusOnly}
-                onClick={() => setStylusOnly((v) => !v)}
-                title={lang === 'hu' ? 'Csak tollal rajzol (ujj görget)' : 'Stylus draw only (finger pans)'}
-                aria-label={lang === 'hu' ? 'Csak tollal rajzol' : 'Stylus draw only'}
-                className="w-full min-h-[44px] py-1"
-              >
-                <PenTool className="w-4 h-4" />
-              </ToggleButton>
+                <PanelLeftClose className="w-4 h-4" />
+              </Button>
             </div>
-          </aside>
-        )}
 
-        {/* LEFT STUDIO DOCK (Desktop lg+ only) */}
-        {!knitMode && !zenMode && (
-          <aside
-            className={cn(
-              'hidden lg:flex order-1 shrink-0 border-r border-line bg-surface lg:sticky lg:top-12 lg:h-[calc(100vh-97px)] flex-col overflow-hidden',
-              leftCompact ? 'lg:w-[60px]' : 'lg:w-[244px] xl:w-[256px]'
-            )}
-          >
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-2 p-2.5">
-              <div className="flex items-center justify-between gap-1 px-0.5">
-                {!leftCompact && (
-                  <span className="text-xs font-semibold text-ink-secondary">
-                    {t.toolbar.leftPanel}
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setLeftCompact((v) => !v)}
-                  aria-expanded={!leftCompact}
-                  aria-label={leftCompact ? (lang === 'hu' ? 'Bal sáv kinyitása' : 'Expand left rail') : lang === 'hu' ? 'Bal sáv bezárása' : 'Collapse left rail'}
-                  title={leftCompact ? (lang === 'hu' ? 'Bal sáv kinyitása' : 'Expand left rail') : lang === 'hu' ? 'Bal sáv bezárása' : 'Collapse left rail'}
-                  className={cn(
-                    'min-h-[28px] rounded-kw-sm border-0 bg-surface-subtle/90 hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none flex items-center justify-center text-ink-secondary hover:text-ink cursor-pointer transition-colors',
-                    leftCompact ? 'w-full' : 'ml-auto min-w-[28px]'
-                  )}
-                >
-                  {leftCompact ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
-                </button>
-              </div>
-
-              <div className={cn('grid gap-1', leftCompact ? 'grid-cols-1' : 'grid-cols-3')}>
-                {toolButtons.map(({ id, icon: Icon, label, keyHint }) => (
-                  <ToggleButton
-                    key={id}
-                    layout="tile"
-                    tone="accent"
-                    pressed={effectiveTool === id}
-                    onClick={() => setTool(id)}
-                    title={`${label} (${keyHint})`}
-                    className={leftCompact ? 'min-h-[34px] py-1 px-1' : undefined}
-                  >
-                    <Icon className="w-4 h-4" />
-                    {!leftCompact && <span className="truncate max-w-full">{label}</span>}
-                  </ToggleButton>
-                ))}
-              </div>
-
-              {leftCompact ? (
+            <div className="flex-1 min-h-0 overflow-y-auto px-2 pb-2.5 space-y-2">
+              {/* CATEGORY 1: DRAWING TOOLS (Strictly 1-col vertical [Icon] [Text]) */}
+              {designerSection === 'tools' && (
                 <>
-                  {/* Closed-rail Mirror & Brush Mode icon indicators/toggles */}
-                  <div className="pt-2.5 grid grid-cols-1 gap-1">
-                    <ToggleButton
-                      layout="tile"
-                      tone="symmetry"
-                      pressed={symX}
-                      onClick={() => setSymX((v) => !v)}
-                      aria-label={symX ? (lang === 'hu' ? 'Tükör ↔ be' : 'Mirror ↔ on') : lang === 'hu' ? 'Tükör ↔ ki' : 'Mirror ↔ off'}
-                      title={symX ? (lang === 'hu' ? 'Tükör ↔ be (kattints a kikapcsoláshoz)' : 'Mirror ↔ on (click to turn off)') : lang === 'hu' ? 'Tükör ↔ ki (kattints a bekapcsoláshoz)' : 'Mirror ↔ off (click to turn on)'}
-                      className="min-h-[32px] py-1 px-1"
-                    >
-                      <FlipHorizontal2 className="w-4 h-4" />
-                    </ToggleButton>
-                    <ToggleButton
-                      layout="tile"
-                      tone="symmetry"
-                      pressed={symY}
-                      onClick={() => setSymY((v) => !v)}
-                      aria-label={symY ? (lang === 'hu' ? 'Tükör ↕ be' : 'Mirror ↕ on') : lang === 'hu' ? 'Tükör ↕ ki' : 'Mirror ↕ off'}
-                      title={symY ? (lang === 'hu' ? 'Tükör ↕ be (kattints a kikapcsoláshoz)' : 'Mirror ↕ on (click to turn off)') : lang === 'hu' ? 'Tükör ↕ ki (kattints a bekapcsoláshoz)' : 'Mirror ↕ off (click to turn on)'}
-                      className="min-h-[32px] py-1 px-1"
-                    >
-                      <FlipVertical2 className="w-4 h-4" />
-                    </ToggleButton>
+                  <div className="flex flex-col gap-0.5">
+                    {toolButtons.map(({ id, icon: Icon, label, keyHint }) => {
+                      const active = effectiveTool === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setTool(id)}
+                          title={`${label} (${keyHint})`}
+                          className={cn(
+                            'w-full flex items-center justify-start gap-2.5 min-h-[34px] rounded-kw-sm border-0 px-2.5 py-1.5 text-left text-xs cursor-pointer transition-colors',
+                            active
+                              ? 'bg-surface-hover text-ink font-semibold shadow-[var(--kw-btn-shadow)]'
+                              : 'bg-transparent text-ink-secondary font-medium hover:bg-surface-hover/70 hover:text-ink'
+                          )}
+                        >
+                          <Icon className={cn('w-4 h-4 shrink-0', active ? 'text-fn-draw-ink' : 'text-ink-muted')} />
+                          <span className="flex-1 truncate">{label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
 
-                  <div className="pt-2.5 grid grid-cols-1 gap-1">
-                    {(
-                      [
-                        ['b', t.panels.both, Layers],
-                        ['c', t.panels.yarnOnly, Palette],
-                        ['s', t.panels.stitchOnly, Type],
-                      ] as const
-                    ).map(([m, label, Icon]) => (
-                      <ToggleButton
-                        key={`lc-bm-${m}`}
-                        layout="tile"
-                        tone="accent"
-                        pressed={brushMode === m}
-                        onClick={() => setBrushMode(m)}
-                        aria-label={label}
-                        title={label}
-                        className="min-h-[32px] py-1 px-1"
-                      >
-                        <Icon className="w-4 h-4" />
-                      </ToggleButton>
-                    ))}
+                  <div className="rounded-kw-md bg-surface-recessed px-2.5 py-2 text-[11px] text-ink-secondary leading-snug">
+                    <span className="font-semibold text-ink">{curToolMeta?.label}:</span>{' '}
+                    {effectiveTool === 'p'
+                      ? lang === 'hu'
+                        ? 'Kattints vagy húzd a négyzetek festéséhez.'
+                        : 'Click or drag to paint cells.'
+                      : effectiveTool === 'e'
+                      ? lang === 'hu'
+                        ? 'Visszaállítja a négyzetet üres sima szemre.'
+                        : 'Resets cells back to plain default.'
+                      : effectiveTool === 'n'
+                      ? lang === 'hu'
+                        ? 'Kihagyott hely (pl. nyak- vagy karöltőnél).'
+                        : 'Empty shaping space (necklines/armholes).'
+                      : effectiveTool === 'f'
+                      ? lang === 'hu'
+                        ? 'Kitölti az összefüggő azonos színű területet.'
+                        : 'Fills a connected area of matching cells.'
+                      : effectiveTool === 'l'
+                      ? lang === 'hu'
+                        ? 'Húzz egyenes vonalat két pont között.'
+                        : 'Drag to draw a straight line.'
+                      : effectiveTool === 'r'
+                      ? lang === 'hu'
+                        ? 'Húzz kitöltött téglalapot a rácson.'
+                        : 'Drag to draw a filled rectangle.'
+                      : effectiveTool === 'i'
+                      ? lang === 'hu'
+                        ? 'Felveszi egy cella színét és szemjelét.'
+                        : 'Picks color and stitch from any cell.'
+                      : effectiveTool === 's'
+                      ? lang === 'hu'
+                        ? 'Jelölj ki területet másoláshoz vagy tükrözéshez.'
+                        : 'Select an area to copy, fill, or flip.'
+                      : lang === 'hu'
+                      ? 'Vászon mozgatása (Space + húzás is működik).'
+                      : 'Drag to pan around the grid.'}
                   </div>
                 </>
-              ) : (
-                <>
-                  <div className="pt-2.5 grid grid-cols-2 gap-1.5">
-                    <ToggleButton
-                      layout="inline"
-                      tone="symmetry"
-                      pressed={symX}
-                      onClick={() => setSymX((v) => !v)}
-                      title={
-                        symX
-                          ? lang === 'hu'
-                            ? 'Vízszintes tükör kikapcsolása'
-                            : 'Turn off horizontal mirror'
-                          : lang === 'hu'
-                          ? 'Vízszintes tükör bekapcsolása'
-                          : 'Turn on horizontal mirror'
-                      }
-                    >
-                      <FlipHorizontal2 className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">
-                        {symX ? (lang === 'hu' ? 'Tükör ↔ be' : 'Mirror ↔ on') : lang === 'hu' ? 'Tükör ↔ ki' : 'Mirror ↔ off'}
-                      </span>
-                    </ToggleButton>
-                    <ToggleButton
-                      layout="inline"
-                      tone="symmetry"
-                      pressed={symY}
-                      onClick={() => setSymY((v) => !v)}
-                      title={
-                        symY
-                          ? lang === 'hu'
-                            ? 'Függőleges tükör kikapcsolása'
-                            : 'Turn off vertical mirror'
-                          : lang === 'hu'
-                          ? 'Függőleges tükör bekapcsolása'
-                          : 'Turn on vertical mirror'
-                      }
-                    >
-                      <FlipVertical2 className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">
-                        {symY ? (lang === 'hu' ? 'Tükör ↕ be' : 'Mirror ↕ on') : lang === 'hu' ? 'Tükör ↕ ki' : 'Mirror ↕ off'}
-                      </span>
-                    </ToggleButton>
+              )}
+
+              {/* CATEGORY 2: BRUSH MODE & SYMMETRY (Strictly 1-col vertical [Icon] [Text]) */}
+              {designerSection === 'brush' && (
+                <div className="space-y-3">
+                  <div className="space-y-1">
+                    <div className="px-2 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                      {lang === 'hu' ? 'Mit rajzoljon a ceruza?' : 'Pencil paints'}
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      {(
+                        [
+                          ['b', t.panels.both, Layers],
+                          ['c', t.panels.yarnOnly, Palette],
+                          ['s', t.panels.stitchOnly, Type],
+                        ] as const
+                      ).map(([m, label, Icon]) => {
+                        const active = brushMode === m;
+                        return (
+                          <button
+                            key={m}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setBrushMode(m)}
+                            className={cn(
+                              'w-full flex items-center justify-start gap-2.5 min-h-[34px] rounded-kw-sm border-0 px-2.5 py-1.5 text-left text-xs cursor-pointer transition-colors',
+                              active
+                                ? 'bg-surface-hover text-ink font-semibold shadow-[var(--kw-btn-shadow)]'
+                                : 'bg-transparent text-ink-secondary font-medium hover:bg-surface-hover/70 hover:text-ink'
+                            )}
+                          >
+                            <Icon className={cn('w-4 h-4 shrink-0', active ? 'text-fn-draw-ink' : 'text-ink-muted')} />
+                            <span className="flex-1 truncate">{label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
-                  <SegmentedControl className="w-full grid grid-cols-3 gap-0.5">
-                    {(
-                      [
-                        ['b', t.panels.both],
-                        ['c', t.panels.yarnOnly],
-                        ['s', t.panels.stitchOnly],
-                      ] as const
-                    ).map(([m, label]) => (
-                      <ToggleButton
-                        key={m}
-                        layout="seg"
-                        tone="neutral"
-                        pressed={brushMode === m}
-                        onClick={() => setBrushMode(m)}
-                        className="px-1 text-[11px]"
+                  <div className="space-y-1">
+                    <div className="px-2 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                      {lang === 'hu' ? 'Szimmetrikus tükör' : 'Symmetry mirror'}
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <button
+                        type="button"
+                        aria-pressed={symX}
+                        onClick={() => setSymX((v) => !v)}
+                        className={cn(
+                          'w-full flex items-center justify-start gap-2.5 min-h-[34px] rounded-kw-sm border-0 px-2.5 py-1.5 text-left text-xs cursor-pointer transition-colors',
+                          symX
+                            ? 'bg-surface-hover text-ink font-semibold shadow-[var(--kw-btn-shadow)]'
+                            : 'bg-transparent text-ink-secondary font-medium hover:bg-surface-hover/70 hover:text-ink'
+                        )}
                       >
-                        {label}
-                      </ToggleButton>
-                    ))}
-                  </SegmentedControl>
-                </>
+                        <FlipHorizontal2 className={cn('w-4 h-4 shrink-0', symX ? 'text-fn-draw-ink' : 'text-ink-muted')} />
+                        <span className="flex-1 truncate">
+                          {symX ? (lang === 'hu' ? 'Vízszintes tükör be' : 'Horizontal mirror on') : lang === 'hu' ? 'Vízszintes tükör' : 'Horizontal mirror'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        aria-pressed={symY}
+                        onClick={() => setSymY((v) => !v)}
+                        className={cn(
+                          'w-full flex items-center justify-start gap-2.5 min-h-[34px] rounded-kw-sm border-0 px-2.5 py-1.5 text-left text-xs cursor-pointer transition-colors',
+                          symY
+                            ? 'bg-surface-hover text-ink font-semibold shadow-[var(--kw-btn-shadow)]'
+                            : 'bg-transparent text-ink-secondary font-medium hover:bg-surface-hover/70 hover:text-ink'
+                        )}
+                      >
+                        <FlipVertical2 className={cn('w-4 h-4 shrink-0', symY ? 'text-fn-draw-ink' : 'text-ink-muted')} />
+                        <span className="flex-1 truncate">
+                          {symY ? (lang === 'hu' ? 'Függőleges tükör be' : 'Vertical mirror on') : lang === 'hu' ? 'Függőleges tükör' : 'Vertical mirror'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="px-2 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                      {lang === 'hu' ? 'Érintőtoll' : 'Stylus input'}
+                    </div>
+                    <button
+                      type="button"
+                      aria-pressed={stylusOnly}
+                      onClick={() => setStylusOnly((v) => !v)}
+                      className={cn(
+                        'w-full flex items-center justify-start gap-2.5 min-h-[34px] rounded-kw-sm border-0 px-2.5 py-1.5 text-left text-xs cursor-pointer transition-colors',
+                        stylusOnly
+                          ? 'bg-surface-hover text-ink font-semibold shadow-[var(--kw-btn-shadow)]'
+                          : 'bg-transparent text-ink-secondary font-medium hover:bg-surface-hover/70 hover:text-ink'
+                      )}
+                    >
+                      <PenTool className={cn('w-4 h-4 shrink-0', stylusOnly ? 'text-fn-draw-ink' : 'text-ink-muted')} />
+                      <span className="flex-1 truncate">
+                        {lang === 'hu' ? 'Csak tollal rajzol' : 'Stylus draw only'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* CATEGORY 3: FILLS & MOTIF STAMPS */}
+              {designerSection === 'fills' && (
+                <div className="space-y-2.5">
+                  <div className="rounded-kw-md bg-surface-recessed p-2.5 space-y-2">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                      {t.panels.fills}
+                    </div>
+                    <Select compact value={fillType} onChange={(e) => setFillType(e.target.value as typeof fillType)}>
+                      <option value="hound">{lang === 'hu' ? 'Tyúklábminta' : 'Houndstooth'}</option>
+                      <option value="hstripe">{lang === 'hu' ? 'Vízszintes csíkok' : 'Horizontal stripes'}</option>
+                      <option value="vstripe">{lang === 'hu' ? 'Függőleges csíkok' : 'Vertical stripes'}</option>
+                      <option value="check">{lang === 'hu' ? 'Sakktábla' : 'Checkerboard'}</option>
+                      <option value="zig">{lang === 'hu' ? 'Cikkcakk' : 'Zigzag'}</option>
+                      <option value="diam">{lang === 'hu' ? 'Rombusz' : 'Diamond'}</option>
+                    </Select>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <Select compact value={fillYarn1} onChange={(e) => setFillYarn1(Number(e.target.value))}>
+                        {doc.pal.map((_, i) => (
+                          <option key={i} value={i}>
+                            {lang === 'hu' ? 'Fonal' : 'Yarn'} {YARN_LETTERS[i]}
+                          </option>
+                        ))}
+                      </Select>
+                      <Select compact value={fillYarn2} onChange={(e) => setFillYarn2(Number(e.target.value))}>
+                        {doc.pal.map((_, i) => (
+                          <option key={i} value={i}>
+                            {lang === 'hu' ? 'Fonal' : 'Yarn'} {YARN_LETTERS[i]}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                    {fillType !== 'hound' && (
+                      <label className="block">
+                        <span className="text-[11px] font-medium text-ink-secondary">
+                          {lang === 'hu' ? 'Méret (cella)' : 'Size (cells)'}
+                        </span>
+                        <Input
+                          compact
+                          type="number"
+                          min={1}
+                          max={12}
+                          value={fillSize}
+                          onChange={(e) => setFillSize(Number(e.target.value))}
+                          className="mt-1 tabular-nums"
+                        />
+                      </label>
+                    )}
+                    <Button variant="primary" size="sm" fn="draw" onClick={handleApplyFillPattern} className="w-full">
+                      {t.panels.applyFill}
+                    </Button>
+                  </div>
+
+                  <div className="rounded-kw-md bg-surface-recessed p-2.5 space-y-2">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                      {t.panels.stamps} ({stamps.length})
+                    </div>
+                    {selection ? (
+                      <div className="space-y-1.5">
+                        <Input
+                          compact
+                          type="text"
+                          placeholder={lang === 'hu' ? 'Motívum neve...' : 'Motif name...'}
+                          value={stampName}
+                          onChange={(e) => setStampName(e.target.value)}
+                        />
+                        <Button variant="primary" size="sm" fn="draw" onClick={handleSaveStamp} className="w-full">
+                          {t.panels.saveStamp}
+                        </Button>
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-ink-muted leading-snug">
+                        {lang === 'hu'
+                          ? 'Jelölj ki egy területet a rácson a bélyegzőként való mentéshez.'
+                          : 'Select a region on the grid to save it as a motif stamp.'}
+                      </p>
+                    )}
+
+                    {stamps.length > 0 && (
+                      <div className="flex flex-col gap-1 pt-0.5">
+                        {stamps.map((st) => (
+                          <div key={st.id} className="flex items-center gap-1">
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              fn="draw"
+                              onClick={() => setPendingStamp(st)}
+                              className="flex-1 justify-start text-left truncate px-2"
+                            >
+                              <span className="font-medium text-ink truncate">{st.name}</span>
+                              <span className="text-ink-muted tabular-nums text-[11px]">
+                                ({st.w}×{st.h})
+                              </span>
+                            </Button>
+                            <Button
+                              variant="danger"
+                              size="iconSm"
+                              onClick={() => onChangeStamps(stamps.filter((x) => x.id !== st.id))}
+                              aria-label="Delete stamp"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 text-white" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* CATEGORY 4: CANVAS, SIZE, GAUGE, PREVIEW & EXPORT */}
+              {designerSection === 'canvas' && (
+                <div className="space-y-2.5">
+                  <div className="rounded-kw-md bg-surface-recessed p-2.5 space-y-2">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                      {t.panels.pattern}
+                    </div>
+                    <label className="block">
+                      <FieldLabel className="mb-1 text-[11px]">{t.panels.patternName}</FieldLabel>
+                      <Input
+                        compact
+                        type="text"
+                        maxLength={80}
+                        value={doc.nm}
+                        onChange={(e) => onChangeDoc({ ...doc, nm: e.target.value, updatedAt: Date.now() })}
+                      />
+                    </label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <label className="block">
+                        <FieldLabel className="mb-1 text-[11px]">{t.panels.stitches10}</FieldLabel>
+                        <Input
+                          compact
+                          type="number"
+                          min={5}
+                          max={60}
+                          value={doc.gauge.s}
+                          onChange={(e) =>
+                            onChangeDoc({
+                              ...doc,
+                              gauge: { ...doc.gauge, s: Math.min(60, Math.max(5, Number(e.target.value) || 22)) },
+                              updatedAt: Date.now(),
+                            })
+                          }
+                          className="tabular-nums"
+                        />
+                      </label>
+                      <label className="block">
+                        <FieldLabel className="mb-1 text-[11px]">{t.panels.rows10}</FieldLabel>
+                        <Input
+                          compact
+                          type="number"
+                          min={5}
+                          max={80}
+                          value={doc.gauge.r}
+                          onChange={(e) =>
+                            onChangeDoc({
+                              ...doc,
+                              gauge: { ...doc.gauge, r: Math.min(80, Math.max(5, Number(e.target.value) || 30)) },
+                              updatedAt: Date.now(),
+                            })
+                          }
+                          className="tabular-nums"
+                        />
+                      </label>
+                    </div>
+                    <label className="block">
+                      <FieldLabel className="mb-1 text-[11px]">{t.panels.method}</FieldLabel>
+                      <Select
+                        compact
+                        value={doc.mode}
+                        onChange={(e) => {
+                          pushUndo(doc);
+                          onChangeDoc({ ...doc, mode: e.target.value === 'round' ? 'round' : 'flat', updatedAt: Date.now() });
+                        }}
+                      >
+                        <option value="flat">{t.panels.flat}</option>
+                        <option value="round">{t.panels.round}</option>
+                      </Select>
+                    </label>
+                  </div>
+
+                  <div className="rounded-kw-md bg-surface-recessed p-2.5 space-y-2">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                      {t.panels.size}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <label>
+                        <span className="text-[11px] text-ink-muted">{t.size.cols}</span>
+                        <Input
+                          compact
+                          type="number"
+                          min={2}
+                          max={300}
+                          value={sizeCols}
+                          onChange={(e) => setSizeCols(Number(e.target.value))}
+                          className="mt-0.5 tabular-nums"
+                        />
+                      </label>
+                      <label>
+                        <span className="text-[11px] text-ink-muted">{t.size.rows}</span>
+                        <Input
+                          compact
+                          type="number"
+                          min={2}
+                          max={400}
+                          value={sizeRows}
+                          onChange={(e) => setSizeRows(Number(e.target.value))}
+                          className="mt-0.5 tabular-nums"
+                        />
+                      </label>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <Button variant="primary" size="sm" fn="canvas" onClick={handleResize}>
+                        {t.size.resize}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        fn="canvas"
+                        onClick={() => {
+                          pushUndo(doc);
+                          onChangeDoc({
+                            ...doc,
+                            grid: doc.grid.map((r) => r.slice().reverse()),
+                            sy: doc.sy.map((r) => r.slice().reverse().map(swapHorizontalStitch)),
+                            updatedAt: Date.now(),
+                          });
+                        }}
+                      >
+                        {t.size.flipH}
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1">
+                      <Button variant="secondary" size="iconSm" fn="canvas" onClick={() => handleShift(0, -1)} aria-label="Shift left" className="w-full">
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                      </Button>
+                      <Button variant="secondary" size="iconSm" fn="canvas" onClick={() => handleShift(-1, 0)} aria-label="Shift up" className="w-full">
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </Button>
+                      <Button variant="secondary" size="iconSm" fn="canvas" onClick={() => handleShift(1, 0)} aria-label="Shift down" className="w-full">
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </Button>
+                      <Button variant="secondary" size="iconSm" fn="canvas" onClick={() => handleShift(0, 1)} aria-label="Shift right" className="w-full">
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="rounded-kw-md bg-surface-recessed p-2.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                        {t.panels.preview}
+                      </span>
+                      <Select compact value={repCount} onChange={(e) => setRepCount(Number(e.target.value))} className="w-16">
+                        <option value={1}>1×</option>
+                        <option value={2}>2×</option>
+                        <option value={3}>3×</option>
+                      </Select>
+                    </div>
+                    <div className="overflow-auto rounded-kw-sm bg-knit-bed p-1 flex justify-center">
+                      <canvas ref={previewCanvasRef} className="max-w-full rounded-[2.5px]" />
+                    </div>
+                  </div>
+
+                  <div className="rounded-kw-md bg-surface-recessed p-2.5 space-y-1.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                      {t.panels.export}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <Button variant="primary" size="sm" fn="file" onClick={() => setPngPreviewUrl(exportPNGDataUrl(doc, allStitches, lang))}>
+                        {t.export.png}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        fn="file"
+                        onClick={() => {
+                          const svg = buildSVGChart(doc, false, allStitches, lang);
+                          triggerBlobDownload(new Blob([svg], { type: 'image/svg+xml' }), `${safeFilename(doc.nm)}.svg`);
+                        }}
+                      >
+                        {t.export.svg}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        fn="file"
+                        onClick={async () => {
+                          const blob = await buildPdfBlob(doc, false, false, allStitches, lang);
+                          triggerBlobDownload(blob, `${safeFilename(doc.nm)}.pdf`);
+                        }}
+                      >
+                        {t.export.pdfColor}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        fn="file"
+                        onClick={async () => {
+                          const blob = await buildPdfBlob(doc, true, false, allStitches, lang);
+                          triggerBlobDownload(blob, `${safeFilename(doc.nm)}-bw.pdf`);
+                        }}
+                      >
+                        {t.export.pdfBw}
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                      <Button variant="secondary" size="sm" fn="file" onClick={() => imgFileInputRef.current?.click()}>
+                        <ImageIcon className="w-3.5 h-3.5" />
+                        <span className="truncate">{t.export.imgImport}</span>
+                      </Button>
+                      <Button variant="secondary" size="sm" fn="file" onClick={handleSaveKnitFile}>
+                        <span className="truncate">{t.panels.saveBackup}</span>
+                      </Button>
+                    </div>
+                    {pngPreviewUrl && (
+                      <div className="space-y-1.5 pt-1">
+                        <img src={pngPreviewUrl} alt="Chart PNG export" className="w-full rounded-kw-sm" />
+                        <a
+                          href={pngPreviewUrl}
+                          download={`${safeFilename(doc.nm)}.png`}
+                          className="inline-flex items-center justify-center gap-1.5 min-h-8 px-3 py-1.5 rounded-kw-sm border-0 bg-fn-file hover:bg-fn-file-hover text-fn-file-fg font-display font-semibold text-xs w-full"
+                        >
+                          {lang === 'hu' ? 'PNG letöltése' : 'Download PNG'}
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                </div>
               )}
             </div>
           </aside>
         )}
 
-        {/* CENTER STAGE: Docked Yarn Swatches (Desktop) + Drafting Dot-Grid Canvas */}
-        <div className="order-1 lg:order-2 flex-1 flex flex-col min-w-0 min-h-0">
-          {/* Yarn Color Palette Strip (Desktop lg+ — on < lg this lives cleanly inside the Yarn floating island) */}
+        {/* CENTER STAGE ISLAND: Yarn Swatches Strip + Drafting Dot-Grid Canvas */}
+        <div className="order-2 flex-1 flex flex-col min-w-0 min-h-0 rounded-kw-lg bg-surface shadow-[var(--kw-island-light),var(--kw-shadow-sm)] overflow-hidden">
+          {/* Yarn Color Palette Strip (Desktop lg+) */}
           {!knitMode && (
-            <div className="hidden lg:flex flex-wrap items-center gap-2 border-b border-line bg-surface px-3 py-1.5">
-              <div className="flex items-center gap-2 pr-2.5 border-r border-line">
+            <div className="hidden lg:flex shrink-0 flex-wrap items-center gap-2 bg-surface px-3 py-1.5">
+              <div className="flex items-center gap-2 pr-2">
                 <div
-                  className="w-7 h-7 rounded-kw-sm border-0 flex items-center justify-center font-mono font-bold text-sm shrink-0"
+                  className="w-7 h-7 rounded-kw-sm border-0 flex items-center justify-center font-mono font-bold text-sm shrink-0 shadow-[inset_0_0_0_1px_rgba(128,134,148,0.35)]"
                   style={{
                     backgroundColor: brushMode === 's' ? 'transparent' : doc.pal[curYarn],
                     color: brushMode === 's' ? 'inherit' : contrastInk(doc.pal[curYarn] ?? DEFAULT_PALETTE[0]),
@@ -3268,9 +3510,15 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                 <span className="text-xs font-medium text-ink-secondary whitespace-nowrap">
                   {brushMode !== 's' ? `${lang === 'hu' ? 'Fonal' : 'Yarn'} ${YARN_LETTERS[curYarn]}` : ''}
                   {brushMode === 'b' ? ' · ' : ''}
-                  {brushMode !== 'c' ? (allStitches[curSym]?.code ?? 'k') : ''}
+                  {brushMode !== 'c'
+                    ? (lang === 'hu' ? allStitches[curSym]?.titleHu : allStitches[curSym]?.titleEn)?.split('(')[0].trim() ?? ''
+                    : ''}
                 </span>
               </div>
+
+              <span className="text-[11px] font-medium text-ink-muted shrink-0">
+                {lang === 'hu' ? 'Fonalak:' : 'Yarns:'}
+              </span>
 
               <div className="flex flex-wrap items-center gap-1.5 flex-1">
                 {doc.pal.map((hex, idx) => {
@@ -3282,8 +3530,8 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                       className={cn(
                         'inline-flex items-center gap-1 rounded-kw-sm border-0 px-1.5 py-0.5 transition-colors',
                         active
-                          ? 'bg-accent-soft shadow-[var(--kw-btn-shadow-primary)]'
-                          : 'bg-surface-subtle/85 hover:bg-surface-hover shadow-[var(--kw-btn-shadow)]'
+                          ? 'bg-surface-hover shadow-[inset_0_0_0_1px_var(--kw-fn-draw)]'
+                          : 'bg-surface-recessed hover:bg-surface-hover'
                       )}
                     >
                       <button
@@ -3294,14 +3542,16 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                         }}
                         aria-pressed={active}
                         title={`${lang === 'hu' ? 'Fonal' : 'Yarn'} ${YARN_LETTERS[idx]} (${st.count} ${lang === 'hu' ? 'szem' : 'sts'})`}
-                        className="inline-flex items-center gap-1.5 min-h-[28px] px-1 rounded-kw-sm cursor-pointer"
+                        className="inline-flex items-center gap-1.5 min-h-[26px] px-1 rounded-kw-sm cursor-pointer"
                       >
-                        <span className="font-mono text-xs font-semibold text-ink">{YARN_LETTERS[idx]}</span>
+                        <span className={cn('font-mono text-xs font-semibold', active ? 'text-fn-draw-ink' : 'text-ink')}>
+                          {YARN_LETTERS[idx]}
+                        </span>
                         <span className="font-mono text-[11px] text-ink-muted tabular-nums">{st.count}</span>
                       </button>
                       <label
                         title={lang === 'hu' ? `${YARN_LETTERS[idx]} fonal színének módosítása` : `Change Yarn ${YARN_LETTERS[idx]} color`}
-                        className="relative w-5 h-5 rounded-full border-0 cursor-pointer shrink-0 overflow-hidden"
+                        className="relative w-4.5 h-4.5 rounded-full border-0 shadow-[inset_0_0_0_1px_rgba(128,134,148,0.4)] cursor-pointer shrink-0 overflow-hidden"
                         style={{ backgroundColor: hex }}
                       >
                         <input
@@ -3326,9 +3576,9 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                             onChangeDoc({ ...doc, pal: nextPal, grid: nextGrid, updatedAt: Date.now() });
                           }}
                           aria-label={`Remove yarn ${YARN_LETTERS[idx]}`}
-                          className="w-6 h-6 rounded-kw-sm border-0 bg-danger-surface hover:bg-danger-surface-hover text-white shadow-[var(--kw-btn-shadow-danger)] active:translate-y-[1px] active:shadow-none flex items-center justify-center cursor-pointer transition-colors"
+                          className="w-5 h-5 rounded-kw-sm border-0 bg-danger-surface hover:bg-danger-surface-hover text-danger-fg flex items-center justify-center cursor-pointer transition-colors"
                         >
-                          <Trash2 className="w-3 h-3 text-white" />
+                          <Trash2 className="w-3 h-3" />
                         </button>
                       )}
                     </div>
@@ -3339,11 +3589,13 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                   <Button
                     variant="ghost"
                     size="sm"
+                    fn="draw"
                     onClick={() => {
                       pushUndo(doc);
                       const nextCol = DEFAULT_PALETTE.find((c) => !doc.pal.includes(c)) || DEFAULT_PALETTE[0];
                       onChangeDoc({ ...doc, pal: [...doc.pal, nextCol], updatedAt: Date.now() });
                     }}
+                    className="min-h-[28px] px-2"
                   >
                     {t.panels.addYarn}
                   </Button>
@@ -3351,24 +3603,100 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
               </div>
 
               {(highlightSym !== null || highlightYarn !== null) && (
-                <button
-                  type="button"
+                <Button
+                  variant="soft"
+                  size="sm"
+                  fn="knit"
                   onClick={() => {
                     setHighlightSym(null);
                     setHighlightYarn(null);
                   }}
-                  className="inline-flex items-center gap-1.5 min-h-[30px] px-2.5 rounded-kw-sm border-0 bg-accent-soft hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none text-xs font-medium text-ink cursor-pointer"
+                  className="min-h-[28px]"
                 >
                   <Eye className="w-3.5 h-3.5" />
-                  <span>{lang === 'hu' ? 'Kiemelés kikapcsolása' : 'Clear spotlight'}</span>
-                </button>
+                  <span>{lang === 'hu' ? 'Kiemelés ki' : 'Clear spotlight'}</span>
+                </Button>
               )}
+            </div>
+          )}
+
+          {/* Dismissible 1-Line Beginner Quick-Start Strip (Calm Linear surface) */}
+          {!knitMode && !quickStartDismissed && !pendingStamp && !selection && (
+            <div className="shrink-0 flex items-center justify-between gap-2 bg-surface-recessed/70 px-3 py-1">
+              <div className="flex items-center gap-1.5 text-xs min-w-0 overflow-x-auto">
+                <span className="font-medium text-ink-muted whitespace-nowrap shrink-0">
+                  {lang === 'hu' ? 'Első lépések:' : 'Quick start:'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                      setTouchSheet('yarn');
+                    } else {
+                      setSymbolsCompact(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 min-h-[24px] rounded-kw-sm border-0 bg-surface-hover px-2 py-0.5 text-[11px] font-medium text-ink-secondary hover:text-ink whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {lang === 'hu' ? '1. Szín és szemjel' : '1. Pick color & stitch'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTool('p');
+                    setStatusMsg(
+                      lang === 'hu'
+                        ? 'Kattints vagy húzd az ujjad a rácson a festéshez.'
+                        : 'Click or drag across the grid cells to draw.'
+                    );
+                  }}
+                  className="inline-flex items-center gap-1 min-h-[24px] rounded-kw-sm border-0 bg-surface-hover px-2 py-0.5 text-[11px] font-medium text-ink-secondary hover:text-ink whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {lang === 'hu' ? '2. Rajzolj a rácson' : '2. Paint on grid'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setView((v) => (v === 'k' ? 'g' : 'k'))}
+                  className="inline-flex items-center gap-1 min-h-[24px] rounded-kw-sm border-0 bg-surface-hover px-2 py-0.5 text-[11px] font-medium text-ink-secondary hover:text-ink whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {view === 'k'
+                    ? lang === 'hu'
+                      ? '3. Vissza rácsra'
+                      : '3. Back to grid'
+                    : lang === 'hu'
+                    ? '3. Kötött kép próba'
+                    : '3. Preview knitted'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveDrawer(null);
+                    setPendingStamp(null);
+                    setKnitMode(true);
+                    if (doc.trk === 0) {
+                      onChangeDoc({ ...doc, trk: 1, updatedAt: Date.now() });
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 min-h-[24px] rounded-kw-sm border-0 bg-surface-hover px-2 py-0.5 text-[11px] font-medium text-fn-knit-ink hover:text-ink whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {lang === 'hu' ? '4. Kötés indítása' : '4. Start knitting'}
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={dismissQuickStart}
+                aria-label={lang === 'hu' ? 'Útmutató sáv elrejtése' : 'Dismiss quick start'}
+                title={lang === 'hu' ? 'Elrejtés (bármikor visszahozható a Műveletek menüből)' : 'Dismiss (re-open anytime from Actions)'}
+                className="w-6 h-6 rounded-kw-sm border-0 flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface-hover cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
           )}
 
           {/* Tier-2 Contextual Bar: Pending Stamp Placement OR Active Grid Selection */}
           {pendingStamp && !knitMode && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-subtle px-3 py-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-recessed px-3 py-1.5">
               <span className="text-xs font-medium text-ink">
                 {lang === 'hu'
                   ? `Bélyegző letétele: „${pendingStamp.name}” (${pendingStamp.w}×${pendingStamp.h}) — koppints vagy kattints a rácsra a helyéhez`
@@ -3378,19 +3706,21 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                 <Button
                   variant="primary"
                   size="sm"
+                  fn="draw"
                   onClick={() => {
                     placeStampAt(pendingStamp, cursor.r, cursor.k);
                     setPendingStamp(null);
                   }}
-                  className="min-h-[42px] md:min-h-[32px]"
+                  className="min-h-[38px] md:min-h-[30px]"
                 >
                   {lang === 'hu' ? 'Letétel a kurzorhoz' : 'Place at cursor'}
                 </Button>
                 <Button
                   variant="secondary"
                   size="sm"
+                  fn="draw"
                   onClick={() => setPendingStamp(null)}
-                  className="min-h-[42px] md:min-h-[32px]"
+                  className="min-h-[38px] md:min-h-[30px]"
                 >
                   <X className="w-3.5 h-3.5" />
                   <span>Esc</span>
@@ -3400,50 +3730,51 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
           )}
 
           {selection && !knitMode && !pendingStamp && (
-            <div className="flex flex-nowrap md:flex-wrap items-center gap-1.5 border-b border-line bg-surface px-3 py-1.5 overflow-x-auto">
-              <span className="text-xs sm:text-sm font-bold text-ink mr-1 tabular-nums shrink-0">
+            <div className="flex flex-nowrap md:flex-wrap items-center gap-1.5 bg-surface-recessed px-3 py-1.5 overflow-x-auto">
+              <span className="text-xs sm:text-sm font-bold text-fn-draw-ink mr-1 tabular-nums shrink-0">
                 {selection.k1 - selection.k0 + 1} × {selection.r1 - selection.r0 + 1}
               </span>
-              <Button variant="secondary" size="sm" onClick={() => runSelectionOp('c')} title="Copy (Ctrl+C)" className="min-h-[42px] md:min-h-[32px]">
+              <Button variant="secondary" size="sm" fn="draw" onClick={() => runSelectionOp('c')} title="Copy (Ctrl+C)" className="min-h-[38px] md:min-h-[30px]">
                 <Copy className="w-4 h-4" />
                 {lang === 'hu' ? 'Másolás' : 'Copy'}
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => runSelectionOp('x')} title="Cut (Ctrl+X)" className="min-h-[42px] md:min-h-[32px]">
+              <Button variant="secondary" size="sm" fn="draw" onClick={() => runSelectionOp('x')} title="Cut (Ctrl+X)" className="min-h-[38px] md:min-h-[30px]">
                 <Scissors className="w-4 h-4" />
                 {lang === 'hu' ? 'Kivágás' : 'Cut'}
               </Button>
               <Button
                 variant="secondary"
                 size="sm"
+                fn="draw"
                 disabled={!clipboard}
                 onClick={() => runSelectionOp('p')}
                 title="Paste (Ctrl+V)"
-                className="min-h-[42px] md:min-h-[32px]"
+                className="min-h-[38px] md:min-h-[30px]"
               >
                 <ClipboardPaste className="w-4 h-4" />
                 {lang === 'hu' ? 'Beillesztés' : 'Paste'}
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => runSelectionOp('h')} aria-label={t.size.flipH} className="min-h-[42px] min-w-[42px] md:min-h-[32px] md:min-w-0">
+              <Button variant="secondary" size="sm" fn="draw" onClick={() => runSelectionOp('h')} aria-label={t.size.flipH} className="min-h-[38px] min-w-[38px] md:min-h-[30px] md:min-w-0">
                 <FlipHorizontal2 className="w-4 h-4" />
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => runSelectionOp('v')} aria-label="Flip vertical" className="min-h-[42px] min-w-[42px] md:min-h-[32px] md:min-w-0">
+              <Button variant="secondary" size="sm" fn="draw" onClick={() => runSelectionOp('v')} aria-label="Flip vertical" className="min-h-[38px] min-w-[38px] md:min-h-[30px] md:min-w-0">
                 <FlipVertical2 className="w-4 h-4" />
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => runSelectionOp('f')} className="min-h-[42px] md:min-h-[32px]">
+              <Button variant="secondary" size="sm" fn="draw" onClick={() => runSelectionOp('f')} className="min-h-[38px] md:min-h-[30px]">
                 <PaintBucket className="w-4 h-4" />
                 {lang === 'hu' ? 'Kitöltés' : 'Fill'}
               </Button>
-              <Button variant="danger" size="sm" onClick={() => runSelectionOp('d')} aria-label="Clear selection" className="min-h-[42px] min-w-[42px] md:min-h-[32px] md:min-w-0">
+              <Button variant="danger" size="sm" onClick={() => runSelectionOp('d')} aria-label="Clear selection" className="min-h-[38px] min-w-[38px] md:min-h-[30px] md:min-w-0">
                 <Trash2 className="w-4 h-4 text-white" />
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => setSelection(null)} className="ml-auto min-h-[42px] md:min-h-[32px]">
+              <Button variant="secondary" size="sm" onClick={() => setSelection(null)} className="ml-auto min-h-[38px] md:min-h-[30px]">
                 <X className="w-4 h-4" />
                 <span>Esc</span>
               </Button>
             </div>
           )}
 
-          {/* MAIN DRAFTING STAGE (White Pattern Paper; Dot-Grid Studio Surround; Black in Dark Mode) */}
+          {/* MAIN DRAFTING STAGE */}
           <div
             ref={paperRef}
             onWheel={(e) => {
@@ -3455,76 +3786,43 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                 });
               }
             }}
-            className={cn(
-              'w-full flex-1 min-h-0 overflow-auto kw-stage-bg p-2 sm:p-6 lg:p-8',
-              knitMode
-                ? 'max-h-[56dvh] min-h-[240px] lg:max-h-[64vh] lg:min-h-[400px]'
-                : 'lg:h-[calc(100vh-148px)] lg:min-h-[500px]'
-            )}
+            className="w-full flex-1 min-h-0 overflow-auto kw-stage-bg p-2 sm:p-6 lg:p-8 flex flex-col"
           >
-            <div className="grid w-fit mx-auto grid-cols-[auto_auto_auto] items-center justify-items-center gap-1">
+            <div className="m-auto grid w-fit grid-cols-[auto_auto_auto] items-center justify-items-center gap-1">
               {!knitMode && (
-                <div
-                  className="col-start-2 row-start-1 inline-flex items-center gap-1 rounded-kw-sm bg-surface/85 backdrop-blur-sm p-0.5 shadow-kw-sm"
-                  role="group"
-                  aria-label={lang === 'hu' ? 'Sor hozzáadása vagy törlése felül' : 'Add or remove top row'}
-                >
-                  <button
-                    type="button"
-                    disabled={doc.rows <= 2}
-                    onClick={() => handleEdgeRow('top', 'remove')}
-                    title={lang === 'hu' ? '−1 sor felül' : '−1 top row'}
-                    aria-label={lang === 'hu' ? '−1 sor felül' : '−1 top row'}
-                    className="min-h-[26px] min-w-[28px] px-1.5 rounded-[2.5px] border-0 bg-surface flex items-center justify-center text-ink-secondary hover:text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none disabled:opacity-30 cursor-pointer"
-                  >
-                    <Minus className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="px-1 text-[10px] font-mono font-semibold text-ink-muted select-none">
-                    {lang === 'hu' ? 'Felül' : 'Top'}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={doc.rows >= 400}
-                    onClick={() => handleEdgeRow('top', 'add')}
-                    title={lang === 'hu' ? '+1 sor felül' : '+1 top row'}
-                    aria-label={lang === 'hu' ? '+1 sor felül' : '+1 top row'}
-                    className="min-h-[26px] min-w-[28px] px-1.5 rounded-[2.5px] border-0 bg-surface flex items-center justify-center text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none disabled:opacity-30 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                <Stepper
+                  size="xs"
+                  fn="canvas"
+                  label={lang === 'hu' ? 'Sor hozzáadása vagy törlése felül' : 'Add or remove top row'}
+                  value={lang === 'hu' ? 'Felül' : 'Top'}
+                  valueClassName="text-[10px]"
+                  className="col-start-2 row-start-1 gap-1 backdrop-blur-sm shadow-kw-sm"
+                  decrementDisabled={doc.rows <= 2}
+                  incrementDisabled={doc.rows >= 400}
+                  onDecrement={() => handleEdgeRow('top', 'remove')}
+                  onIncrement={() => handleEdgeRow('top', 'add')}
+                  decrementLabel={lang === 'hu' ? '−1 sor felül' : '−1 top row'}
+                  incrementLabel={lang === 'hu' ? '+1 sor felül' : '+1 top row'}
+                />
               )}
 
               {!knitMode && (
-                <div
-                  className="col-start-1 row-start-2 inline-flex flex-col items-center gap-1 rounded-kw-sm bg-surface/85 backdrop-blur-sm p-0.5 shadow-kw-sm"
-                  role="group"
-                  aria-label={lang === 'hu' ? 'Oszlop hozzáadása vagy törlése balra' : 'Add or remove left column'}
-                >
-                  <button
-                    type="button"
-                    disabled={doc.cols >= 300}
-                    onClick={() => handleEdgeCol('left', 'add')}
-                    title={lang === 'hu' ? '+1 oszlop balra' : '+1 left column'}
-                    aria-label={lang === 'hu' ? '+1 oszlop balra' : '+1 left column'}
-                    className="min-h-[28px] min-w-[26px] rounded-[2.5px] border-0 bg-surface flex items-center justify-center text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none disabled:opacity-30 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="py-0.5 text-[9px] font-mono font-semibold text-ink-muted leading-none select-none">
-                    {lang === 'hu' ? 'B' : 'L'}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={doc.cols <= 2}
-                    onClick={() => handleEdgeCol('left', 'remove')}
-                    title={lang === 'hu' ? '−1 oszlop balra' : '−1 left column'}
-                    aria-label={lang === 'hu' ? '−1 oszlop balra' : '−1 left column'}
-                    className="min-h-[28px] min-w-[26px] rounded-[2.5px] border-0 bg-surface flex items-center justify-center text-ink-secondary hover:text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none disabled:opacity-30 cursor-pointer"
-                  >
-                    <Minus className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                <Stepper
+                  orientation="vertical"
+                  order="inc-dec"
+                  size="xs"
+                  fn="canvas"
+                  label={lang === 'hu' ? 'Oszlop hozzáadása vagy törlése balra' : 'Add or remove left column'}
+                  value={lang === 'hu' ? 'B' : 'L'}
+                  valueClassName="py-0.5 text-[9px] leading-none"
+                  className="col-start-1 row-start-2 backdrop-blur-sm shadow-kw-sm"
+                  decrementDisabled={doc.cols <= 2}
+                  incrementDisabled={doc.cols >= 300}
+                  onDecrement={() => handleEdgeCol('left', 'remove')}
+                  onIncrement={() => handleEdgeCol('left', 'add')}
+                  decrementLabel={lang === 'hu' ? '−1 oszlop balra' : '−1 left column'}
+                  incrementLabel={lang === 'hu' ? '+1 oszlop balra' : '+1 left column'}
+                />
               )}
 
               <canvas
@@ -3532,6 +3830,13 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                 tabIndex={0}
                 role="application"
                 aria-label="Knitting chart canvas"
+                title={
+                  knitMode
+                    ? lang === 'hu'
+                      ? 'Koppints bármelyik sorra a sorkövető áthelyezéséhez (az aktív soron: +1 sor)'
+                      : 'Tap any row to jump tracker (tap active row for next row)'
+                    : undefined
+                }
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUpOrCancel}
@@ -3549,9 +3854,9 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                   }
                 }}
                 className={cn(
-                  'col-start-2 row-start-2 block border border-line-strong bg-paper shadow-kw-md focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2',
+                  'col-start-2 row-start-2 block rounded-[2px] bg-paper shadow-kw-md focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2',
                   knitMode
-                    ? 'touch-pan-x touch-pan-y'
+                    ? 'cursor-pointer touch-pan-x touch-pan-y'
                     : effectiveTool === 'h'
                     ? isPanning
                       ? 'cursor-grabbing touch-none'
@@ -3561,159 +3866,134 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
               />
 
               {!knitMode && (
-                <div
-                  className="col-start-3 row-start-2 inline-flex flex-col items-center gap-1 rounded-kw-sm bg-surface/85 backdrop-blur-sm p-0.5 shadow-kw-sm"
-                  role="group"
-                  aria-label={lang === 'hu' ? 'Oszlop hozzáadása vagy törlése jobbra' : 'Add or remove right column'}
-                >
-                  <button
-                    type="button"
-                    disabled={doc.cols >= 300}
-                    onClick={() => handleEdgeCol('right', 'add')}
-                    title={lang === 'hu' ? '+1 oszlop jobbra' : '+1 right column'}
-                    aria-label={lang === 'hu' ? '+1 oszlop jobbra' : '+1 right column'}
-                    className="min-h-[28px] min-w-[26px] rounded-[2.5px] border-0 bg-surface flex items-center justify-center text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none disabled:opacity-30 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="py-0.5 text-[9px] font-mono font-semibold text-ink-muted leading-none select-none">
-                    {lang === 'hu' ? 'J' : 'R'}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={doc.cols <= 2}
-                    onClick={() => handleEdgeCol('right', 'remove')}
-                    title={lang === 'hu' ? '−1 oszlop jobbra' : '−1 right column'}
-                    aria-label={lang === 'hu' ? '−1 oszlop jobbra' : '−1 right column'}
-                    className="min-h-[28px] min-w-[26px] rounded-[2.5px] border-0 bg-surface flex items-center justify-center text-ink-secondary hover:text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none disabled:opacity-30 cursor-pointer"
-                  >
-                    <Minus className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                <Stepper
+                  orientation="vertical"
+                  order="inc-dec"
+                  size="xs"
+                  fn="canvas"
+                  label={lang === 'hu' ? 'Oszlop hozzáadása vagy törlése jobbra' : 'Add or remove right column'}
+                  value={lang === 'hu' ? 'J' : 'R'}
+                  valueClassName="py-0.5 text-[9px] leading-none"
+                  className="col-start-3 row-start-2 backdrop-blur-sm shadow-kw-sm"
+                  decrementDisabled={doc.cols <= 2}
+                  incrementDisabled={doc.cols >= 300}
+                  onDecrement={() => handleEdgeCol('right', 'remove')}
+                  onIncrement={() => handleEdgeCol('right', 'add')}
+                  decrementLabel={lang === 'hu' ? '−1 oszlop jobbra' : '−1 right column'}
+                  incrementLabel={lang === 'hu' ? '+1 oszlop jobbra' : '+1 right column'}
+                />
               )}
 
               {!knitMode && (
-                <div
-                  className="col-start-2 row-start-3 inline-flex items-center gap-1 rounded-kw-sm bg-surface/85 backdrop-blur-sm p-0.5 shadow-kw-sm"
-                  role="group"
-                  aria-label={lang === 'hu' ? 'Sor hozzáadása vagy törlése alul' : 'Add or remove bottom row'}
-                >
-                  <button
-                    type="button"
-                    disabled={doc.rows <= 2}
-                    onClick={() => handleEdgeRow('bottom', 'remove')}
-                    title={lang === 'hu' ? '−1 sor alul' : '−1 bottom row'}
-                    aria-label={lang === 'hu' ? '−1 sor alul' : '−1 bottom row'}
-                    className="min-h-[26px] min-w-[28px] px-1.5 rounded-[2.5px] border-0 bg-surface flex items-center justify-center text-ink-secondary hover:text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none disabled:opacity-30 cursor-pointer"
-                  >
-                    <Minus className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="px-1 text-[10px] font-mono font-semibold text-ink-muted select-none">
-                    {lang === 'hu' ? 'Alul' : 'Bottom'}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={doc.rows >= 400}
-                    onClick={() => handleEdgeRow('bottom', 'add')}
-                    title={lang === 'hu' ? '+1 sor alul' : '+1 bottom row'}
-                    aria-label={lang === 'hu' ? '+1 sor alul' : '+1 bottom row'}
-                    className="min-h-[26px] min-w-[28px] px-1.5 rounded-[2.5px] border-0 bg-surface flex items-center justify-center text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none disabled:opacity-30 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                <Stepper
+                  size="xs"
+                  fn="canvas"
+                  label={lang === 'hu' ? 'Sor hozzáadása vagy törlése alul' : 'Add or remove bottom row'}
+                  value={lang === 'hu' ? 'Alul' : 'Bottom'}
+                  valueClassName="text-[10px]"
+                  className="col-start-2 row-start-3 gap-1 backdrop-blur-sm shadow-kw-sm"
+                  decrementDisabled={doc.rows <= 2}
+                  incrementDisabled={doc.rows >= 400}
+                  onDecrement={() => handleEdgeRow('bottom', 'remove')}
+                  onIncrement={() => handleEdgeRow('bottom', 'add')}
+                  decrementLabel={lang === 'hu' ? '−1 sor alul' : '−1 bottom row'}
+                  incrementLabel={lang === 'hu' ? '+1 sor alul' : '+1 bottom row'}
+                />
               )}
             </div>
           </div>
         </div>
 
-        {/* RIGHT COLUMN 1: DEDICATED STITCH SYMBOLS DOCK (Desktop lg+ only, closed by default) */}
+        {/* RIGHT STITCH SYMBOLS ISLAND (Desktop lg+: Mirror-Symmetric 1-col [Text] [Glyph] without yo/kfb codes) */}
         {!knitMode && !zenMode && (
           <aside
             className={cn(
-              'hidden lg:flex order-3 shrink-0 border-l border-line bg-surface lg:sticky lg:top-12 lg:h-[calc(100vh-97px)] flex-col overflow-hidden',
-              symbolsCompact ? 'lg:w-[60px]' : 'lg:w-[232px] xl:w-[248px]'
+              'hidden lg:flex order-3 shrink-0 rounded-kw-lg bg-surface shadow-[var(--kw-island-light),var(--kw-shadow-sm)] flex-col overflow-hidden',
+              symbolsCompact ? 'lg:w-[52px]' : 'lg:w-[228px] xl:w-[240px]'
             )}
           >
             {symbolsCompact ? (
-              <div className="flex flex-row lg:flex-col items-center justify-between lg:justify-start gap-2 p-2.5 flex-1 min-h-0 overflow-hidden">
-                {/* Expand Stitch Symbols Column */}
-                <button
-                  type="button"
+              <div className="flex flex-col items-center gap-1.5 p-1.5 flex-1 min-h-0 overflow-hidden">
+                <Button
+                  variant="rail"
+                  size="rail"
+                  fn="draw"
                   onClick={() => setSymbolsCompact(false)}
                   aria-expanded={false}
                   aria-label={lang === 'hu' ? 'Szemjelek oszlop kinyitása' : 'Open stitch symbols'}
                   title={lang === 'hu' ? 'Szemjelek oszlop kinyitása' : 'Open stitch symbols'}
-                  className="min-h-[32px] min-w-[32px] lg:w-full rounded-kw-sm border-0 bg-surface-subtle/90 hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none flex items-center justify-center text-ink-secondary hover:text-ink cursor-pointer shrink-0 transition-colors"
+                  className="w-full min-h-[34px] shrink-0"
                 >
                   <PanelRightOpen className="w-4 h-4" />
-                </button>
+                </Button>
 
-                {/* Closed Icon Rail: 1-Click Stitch Glyph Buttons */}
-                <div className="flex flex-row lg:flex-col gap-1 flex-1 min-w-0 min-h-0 overflow-x-auto lg:overflow-y-auto lg:overflow-x-hidden lg:w-full lg:pt-2.5">
+                <div className="flex flex-col gap-1 flex-1 min-h-0 overflow-y-auto overflow-x-hidden w-full pt-1">
                   {allStitches.map((st) => {
                     const active = curSym === st.idx;
+                    const shortTitle = (lang === 'hu' ? st.titleHu : st.titleEn).split('(')[0].trim();
                     return (
-                      <button
+                      <Button
                         key={`sym-rail-${st.idx}`}
-                        type="button"
+                        variant={active ? 'soft' : 'rail'}
+                        size="icon"
+                        fn="draw"
                         aria-pressed={active}
-                        title={`${lang === 'hu' ? st.titleHu : st.titleEn} (${st.code})`}
+                        title={shortTitle}
                         onClick={() => {
                           setCurSym(st.idx);
                           if (['e', 'n', 'h', 'i'].includes(tool)) setTool('p');
                         }}
-                        className={cn(
-                          'min-h-[34px] min-w-[34px] lg:w-full rounded-kw-sm border-0 flex items-center justify-center font-semibold text-sm shrink-0 cursor-pointer active:translate-y-[1px] active:shadow-none transition-colors',
-                          active
-                            ? 'bg-accent text-accent-fg shadow-[var(--kw-btn-shadow-primary)]'
-                            : 'bg-surface-subtle/85 text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)]'
-                        )}
+                        className={cn('w-full font-semibold text-sm', !active && 'text-ink')}
                       >
                         {st.glyph}
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>
 
-                {/* Pinned Bottom Modal Trigger Icon: Add Custom Stitch */}
-                <div className="shrink-0 lg:w-full lg:pt-2.5">
-                  <button
-                    type="button"
+                <div className="shrink-0 w-full pt-1">
+                  <Button
+                    variant="rail"
+                    size="icon"
+                    fn="draw"
                     onClick={() => setCustomStitchModalOpen(true)}
-                    title={`${t.panels.addCustomStitch} (↗)`}
+                    title={t.panels.addCustomStitch}
                     aria-label={t.panels.addCustomStitch}
-                    className="min-h-[36px] min-w-[36px] lg:w-full rounded-kw-sm border-0 bg-surface-subtle/90 hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none flex items-center justify-center text-ink cursor-pointer transition-colors"
+                    className="w-full min-h-[34px] text-ink-muted hover:text-fn-draw-ink"
                   >
                     <PlusCircle className="w-4 h-4" />
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : (
               <>
-                <div className="shrink-0 px-3 pt-2.5 pb-1.5 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <h2 className="text-xs font-semibold text-ink-secondary truncate">
+                <div className="shrink-0 px-3 pt-2.5 pb-1.5 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <Button
+                      variant="rail"
+                      size="rail"
+                      fn="draw"
+                      onClick={() => setSymbolsCompact(true)}
+                      aria-expanded={true}
+                      aria-label={lang === 'hu' ? 'Szemjelek oszlop bezárása' : 'Close stitch symbols'}
+                      title={lang === 'hu' ? 'Szemjelek oszlop bezárása' : 'Close stitch symbols'}
+                      className="shrink-0"
+                    >
+                      <PanelRightClose className="w-4 h-4" />
+                    </Button>
+                    <h2 className="text-xs font-semibold text-ink truncate text-right">
                       {t.panels.symbols}
                     </h2>
-                    <span className="font-mono text-[11px] font-medium text-ink-muted shrink-0">
-                      {allStitches[curSym]?.code ?? 'k'}
-                    </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setSymbolsCompact(true)}
-                    aria-expanded={true}
-                    aria-label={lang === 'hu' ? 'Szemjelek oszlop bezárása' : 'Close stitch symbols'}
-                    title={lang === 'hu' ? 'Szemjelek oszlop bezárása' : 'Close stitch symbols'}
-                    className="min-h-[28px] min-w-[28px] rounded-kw-sm border-0 bg-surface-subtle/90 hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none flex items-center justify-center text-ink-secondary hover:text-ink cursor-pointer transition-colors shrink-0"
-                  >
-                    <PanelRightClose className="w-4 h-4" />
-                  </button>
+                  <p className="text-[11px] text-ink-muted leading-snug text-right">
+                    {lang === 'hu'
+                      ? 'Ha csak színt festesz, sima szem lesz.'
+                      : 'Color-only cells are plain knit.'}
+                  </p>
                 </div>
 
-                <div className="flex-1 min-h-0 overflow-y-auto p-2.5">
-                  <div className="grid grid-cols-2 gap-1.5">
+                <div className="flex-1 min-h-0 overflow-y-auto px-2 pb-2">
+                  <div className="flex flex-col gap-0.5">
                     {allStitches.map((st) => {
                       const active = curSym === st.idx;
                       const shortTitle = (lang === 'hu' ? st.titleHu : st.titleEn).split('(')[0].trim();
@@ -3722,38 +4002,28 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                           key={`sym-full-${st.idx}`}
                           type="button"
                           aria-pressed={active}
-                          title={lang === 'hu' ? st.titleHu : st.titleEn}
+                          title={shortTitle}
                           onClick={() => {
                             setCurSym(st.idx);
                             if (['e', 'n', 'h', 'i'].includes(tool)) setTool('p');
                           }}
                           className={cn(
-                            'flex items-center gap-2 min-h-[36px] rounded-kw-sm border-0 px-1.5 py-1 text-left cursor-pointer active:translate-y-[1px] active:shadow-none',
+                            'w-full flex items-center justify-end gap-2.5 min-h-[34px] rounded-kw-sm border-0 px-2 py-1 text-right cursor-pointer transition-colors',
                             active
-                              ? 'bg-accent text-accent-fg font-semibold shadow-[var(--kw-btn-shadow-primary)]'
-                              : 'bg-surface-subtle/85 text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)]'
+                              ? 'bg-surface-hover text-ink font-semibold shadow-[var(--kw-btn-shadow)]'
+                              : 'bg-transparent text-ink-secondary font-medium hover:bg-surface-hover/70 hover:text-ink'
                           )}
                         >
+                          <span className="min-w-0 flex-1 text-xs truncate text-right">{shortTitle}</span>
                           <span
                             className={cn(
                               'w-6 h-6 rounded-[3px] flex items-center justify-center font-semibold text-sm shrink-0',
                               active
-                                ? 'bg-white/20 dark:bg-black/20'
-                                : 'bg-surface'
+                                ? 'bg-fn-draw text-fn-draw-fg'
+                                : 'bg-surface-recessed text-ink'
                             )}
                           >
                             {st.glyph}
-                          </span>
-                          <span className="min-w-0 flex-1 leading-tight">
-                            <span className="block text-xs font-medium truncate">{shortTitle}</span>
-                            <span
-                              className={cn(
-                                'block font-mono text-[10px] truncate',
-                                active ? 'text-accent-fg/75' : 'text-ink-muted'
-                              )}
-                            >
-                              {st.code}
-                            </span>
                           </span>
                         </button>
                       );
@@ -3761,586 +4031,19 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                   </div>
                 </div>
 
-                <div className="shrink-0 bg-surface px-2.5 pt-2 pb-2.5">
-                  <button
-                    type="button"
+                <div className="shrink-0 bg-surface px-2 pt-1.5 pb-2">
+                  <ListRowButton
+                    density="sm"
+                    fn="draw"
                     onClick={() => setCustomStitchModalOpen(true)}
-                    className="w-full flex items-center justify-between gap-2 min-h-[36px] px-2.5 py-1.5 rounded-kw-sm border-0 bg-surface-subtle/90 hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none text-xs font-semibold text-ink cursor-pointer transition-colors"
+                    className="justify-between font-medium"
                   >
+                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0 text-ink-muted" />
                     <span className="flex items-center gap-2 min-w-0">
-                      <PlusCircle className="w-4 h-4 shrink-0 text-ink-muted" />
                       <span className="truncate">{t.panels.addCustomStitch}</span>
+                      <PlusCircle className="w-4 h-4 shrink-0 text-fn-draw-ink" />
                     </span>
-                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0 text-ink-muted" />
-                  </button>
-                </div>
-              </>
-            )}
-          </aside>
-        )}
-
-        {/* RIGHT COLUMN 2: STUDIO INSPECTOR (Desktop lg+ only, closed by default) */}
-        {!knitMode && !zenMode && (
-          <aside
-            className={cn(
-              'hidden lg:flex order-4 shrink-0 border-l border-line bg-surface lg:sticky lg:top-12 lg:h-[calc(100vh-97px)] flex-col overflow-hidden',
-              rightCompact ? 'lg:w-[60px]' : 'lg:w-[320px] xl:w-[336px]'
-            )}
-          >
-            {rightCompact ? (
-              <div className="flex flex-row lg:flex-col items-center justify-between lg:justify-start gap-2 p-2.5 flex-1 overflow-x-auto lg:overflow-y-auto lg:overflow-x-hidden">
-                {/* Open Right Inspector */}
-                <button
-                  type="button"
-                  onClick={() => setRightCompact(false)}
-                  aria-expanded={false}
-                  aria-label={lang === 'hu' ? 'Jobb sáv kinyitása' : 'Open right inspector'}
-                  title={lang === 'hu' ? 'Jobb sáv kinyitása' : 'Open right inspector'}
-                  className="min-h-[32px] min-w-[32px] lg:w-full rounded-kw-sm border-0 bg-surface-subtle/90 hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none flex items-center justify-center text-ink-secondary hover:text-ink cursor-pointer shrink-0 transition-colors"
-                >
-                  <PanelRightOpen className="w-4 h-4" />
-                </button>
-
-                {/* Health Check Status Icon */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRightTab('checks');
-                    setRightCompact(false);
-                  }}
-                  title={
-                    analysis.mismatchRows.length > 0
-                      ? lang === 'hu'
-                        ? `${analysis.mismatchRows.length} szemszám-hiba — kattints a részletekért`
-                        : `${analysis.mismatchRows.length} row count error(s) — click to inspect`
-                      : analysis.floatRows.length > 0
-                      ? lang === 'hu'
-                        ? `${analysis.floatRows.length} sorban hosszú szál — kattints a részletekért`
-                        : `${analysis.floatRows.length} long float row(s) — click to inspect`
-                      : lang === 'hu'
-                      ? 'Minden sor szemszáma rendben'
-                      : 'All row stitch counts OK'
-                  }
-                  aria-label={lang === 'hu' ? 'Állapot és ellenőrzés' : 'Health check'}
-                  className={cn(
-                    'min-h-[34px] min-w-[34px] lg:w-full rounded-kw-sm border-0 bg-surface-subtle/90 hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none flex items-center justify-center cursor-pointer shrink-0 transition-colors',
-                    analysis.mismatchRows.length > 0
-                      ? 'text-danger'
-                      : analysis.floatRows.length > 0
-                      ? 'text-warning'
-                      : 'text-success'
-                  )}
-                >
-                  {analysis.mismatchRows.length > 0 || analysis.floatRows.length > 0 ? (
-                    <AlertTriangle className="w-4 h-4" />
-                  ) : (
-                    <Check className="w-4 h-4" />
-                  )}
-                </button>
-
-                {/* Tab Quick-Open Icons */}
-                <div className="flex flex-row lg:flex-col gap-1 lg:w-full lg:pt-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRightTab('live');
-                      setRightCompact(false);
-                    }}
-                    title={lang === 'hu' ? 'Élő szöveg kinyitása' : 'Open Live Text'}
-                    aria-label={lang === 'hu' ? 'Élő szöveg' : 'Live Text'}
-                    className={cn(
-                      'min-h-[34px] min-w-[34px] lg:w-full rounded-kw-sm border-0 shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none flex items-center justify-center cursor-pointer transition-colors',
-                      rightTab === 'live'
-                        ? 'bg-surface-hover text-ink'
-                        : 'bg-surface-subtle/80 text-ink-secondary hover:bg-surface-hover hover:text-ink'
-                    )}
-                  >
-                    <AlignLeft className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRightTab('checks');
-                      setRightCompact(false);
-                    }}
-                    title={lang === 'hu' ? 'Ellenőrzés kinyitása' : 'Open Checks'}
-                    aria-label={lang === 'hu' ? 'Ellenőrzés' : 'Checks'}
-                    className={cn(
-                      'relative min-h-[34px] min-w-[34px] lg:w-full rounded-kw-sm border-0 shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none flex items-center justify-center cursor-pointer transition-colors',
-                      rightTab === 'checks'
-                        ? 'bg-surface-hover text-ink'
-                        : 'bg-surface-subtle/80 text-ink-secondary hover:bg-surface-hover hover:text-ink'
-                    )}
-                  >
-                    <ClipboardCheck className="w-4 h-4" />
-                    {analysis.mismatchRows.length > 0 && (
-                      <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-danger" aria-hidden="true" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRightTab('legend');
-                      setRightCompact(false);
-                    }}
-                    title={lang === 'hu' ? 'Jelmagyarázat kinyitása' : 'Open Legend'}
-                    aria-label={lang === 'hu' ? 'Jelmagyarázat' : 'Legend'}
-                    className={cn(
-                      'min-h-[34px] min-w-[34px] lg:w-full rounded-kw-sm border-0 shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none flex items-center justify-center cursor-pointer transition-colors',
-                      rightTab === 'legend'
-                        ? 'bg-surface-hover text-ink'
-                        : 'bg-surface-subtle/80 text-ink-secondary hover:bg-surface-hover hover:text-ink'
-                    )}
-                  >
-                    <Bookmark className="w-4 h-4" />
-                  </button>
-                </div>
-
-                {/* Mirror & Brush Mode State Icons Visible While Right Panel Is Closed */}
-                <div className="flex flex-row lg:flex-col gap-1 lg:w-full lg:pt-2.5">
-                  <ToggleButton
-                    layout="tile"
-                    tone="symmetry"
-                    pressed={symX}
-                    onClick={() => setSymX((v) => !v)}
-                    aria-label={symX ? (lang === 'hu' ? 'Tükör ↔ be' : 'Mirror ↔ on') : lang === 'hu' ? 'Tükör ↔ ki' : 'Mirror ↔ off'}
-                    title={symX ? (lang === 'hu' ? 'Tükör ↔ be' : 'Mirror ↔ on') : lang === 'hu' ? 'Tükör ↔ ki' : 'Mirror ↔ off'}
-                    className="min-h-[32px] min-w-[32px] py-1 px-1"
-                  >
-                    <FlipHorizontal2 className="w-4 h-4" />
-                  </ToggleButton>
-                  <ToggleButton
-                    layout="tile"
-                    tone="symmetry"
-                    pressed={symY}
-                    onClick={() => setSymY((v) => !v)}
-                    aria-label={symY ? (lang === 'hu' ? 'Tükör ↕ be' : 'Mirror ↕ on') : lang === 'hu' ? 'Tükör ↕ ki' : 'Mirror ↕ off'}
-                    title={symY ? (lang === 'hu' ? 'Tükör ↕ be' : 'Mirror ↕ on') : lang === 'hu' ? 'Tükör ↕ ki' : 'Mirror ↕ off'}
-                    className="min-h-[32px] min-w-[32px] py-1 px-1"
-                  >
-                    <FlipVertical2 className="w-4 h-4" />
-                  </ToggleButton>
-                </div>
-
-                <div className="flex flex-row lg:flex-col gap-1 lg:w-full lg:pt-2.5">
-                  {(
-                    [
-                      ['b', t.panels.both, Layers],
-                      ['c', t.panels.yarnOnly, Palette],
-                      ['s', t.panels.stitchOnly, Type],
-                    ] as const
-                  ).map(([m, label, Icon]) => (
-                    <ToggleButton
-                      key={`rc-bm-${m}`}
-                      layout="tile"
-                      tone="accent"
-                      pressed={brushMode === m}
-                      onClick={() => setBrushMode(m)}
-                      aria-label={label}
-                      title={label}
-                      className="min-h-[32px] min-w-[32px] py-1 px-1"
-                    >
-                      <Icon className="w-4 h-4" />
-                    </ToggleButton>
-                  ))}
-                </div>
-
-                {/* Pinned Bottom Modal Trigger Icon: Grid Editor */}
-                <div className="lg:mt-auto lg:w-full lg:pt-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!instructionsText.trim()) generateRowInstructions();
-                      setGridEditorTab('text');
-                      setGridEditorModalOpen(true);
-                    }}
-                    title={lang === 'hu' ? 'Rácsszerkesztő megnyitása (↗)' : 'Open Grid editor (↗)'}
-                    aria-label={lang === 'hu' ? 'Rácsszerkesztő' : 'Grid editor'}
-                    className="min-h-[36px] min-w-[36px] lg:w-full rounded-kw-sm border-0 bg-surface-subtle/90 hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none flex items-center justify-center text-ink cursor-pointer transition-colors"
-                  >
-                    <FileCode2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <>
-                {/* Expanded Header + Health Strip + Segmented Tabs */}
-                <div className="shrink-0 space-y-2.5 px-3.5 pt-3.5 pb-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-ink-secondary">
-                      {t.toolbar.rightPanel}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setRightCompact(true)}
-                      aria-expanded={true}
-                      aria-label={lang === 'hu' ? 'Jobb sáv bezárása' : 'Close right inspector'}
-                      title={lang === 'hu' ? 'Jobb sáv bezárása' : 'Close right inspector'}
-                      className="min-h-[28px] min-w-[28px] rounded-kw-sm border-0 bg-surface-subtle/90 hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none flex items-center justify-center text-ink-secondary hover:text-ink cursor-pointer transition-colors"
-                    >
-                      <PanelRightClose className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {/* Always-Visible 1-Line Health & Active Row Strip */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setRightTab('checks')}
-                        className={cn(
-                          'inline-flex items-center gap-1.5 text-xs font-bold rounded-kw-sm border-0 bg-surface-subtle/85 hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none px-2 py-1 cursor-pointer transition-colors',
-                          analysis.mismatchRows.length > 0
-                            ? 'text-danger'
-                            : analysis.floatRows.length > 0
-                            ? 'text-warning'
-                            : 'text-success'
-                        )}
-                      >
-                        {analysis.mismatchRows.length > 0 ? (
-                          <>
-                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                            <span>
-                              {lang === 'hu'
-                                ? `${analysis.mismatchRows.length} szemszám-hiba`
-                                : `${analysis.mismatchRows.length} row count error(s)`}
-                            </span>
-                          </>
-                        ) : analysis.floatRows.length > 0 ? (
-                          <>
-                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                            <span>
-                              {lang === 'hu'
-                                ? `${analysis.floatRows.length} sorban hosszú szál`
-                                : `${analysis.floatRows.length} long float row(s)`}
-                            </span>
-                          </>
-                        ) : (
-                          <>
-                            <Check className="w-3.5 h-3.5 shrink-0" />
-                            <span>{lang === 'hu' ? 'Minden sor szemszáma rendben' : 'All row stitch counts OK'}</span>
-                          </>
-                        )}
-                        <ChevronRight className="w-3 h-3 opacity-60 shrink-0" />
-                      </button>
-                      <span className="font-mono text-xs font-semibold text-ink-muted tabular-nums">
-                        {doc.cols} × {doc.rows}
-                      </span>
-                    </div>
-
-                    {activeLiveRow && (
-                      <div className="rounded-kw-sm bg-surface-subtle/80 px-2.5 py-2 font-mono text-xs text-ink break-words leading-snug">
-                        <span className="font-semibold text-ink mr-1.5">
-                          {lang === 'hu' ? `${activeLiveRow.rowNum}. sor (${activeLiveRow.tag}):` : `R${activeLiveRow.rowNum} (${activeLiveRow.tag}):`}
-                        </span>
-                        <span className="text-ink-secondary">{activeLiveRow.text}</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Clean Segmented Tabs: Live Text / Checks / Legend */}
-                  <SegmentedControl className="w-full grid grid-cols-3 gap-0.5">
-                    <ToggleButton
-                      layout="seg"
-                      tone="neutral"
-                      pressed={rightTab === 'live'}
-                      onClick={() => setRightTab('live')}
-                      className="px-1.5 text-xs"
-                    >
-                      {lang === 'hu' ? 'Élő szöveg' : 'Live Text'}
-                    </ToggleButton>
-                    <ToggleButton
-                      layout="seg"
-                      tone="neutral"
-                      pressed={rightTab === 'checks'}
-                      onClick={() => setRightTab('checks')}
-                      className="px-1.5 text-xs"
-                    >
-                      {lang === 'hu' ? 'Ellenőrzés' : 'Checks'}
-                      {analysis.mismatchRows.length > 0 ? ` (${analysis.mismatchRows.length})` : ''}
-                    </ToggleButton>
-                    <ToggleButton
-                      layout="seg"
-                      tone="neutral"
-                      pressed={rightTab === 'legend'}
-                      onClick={() => setRightTab('legend')}
-                      className="px-1.5 text-xs"
-                    >
-                      {lang === 'hu' ? 'Jelmagyarázat' : 'Legend'}
-                    </ToggleButton>
-                  </SegmentedControl>
-                </div>
-
-                {/* Scrollable Tab Body */}
-                <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3">
-                  {/* TAB 1: LIVE WRITTEN PATTERN */}
-                  {rightTab === 'live' && (
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-ink-secondary">
-                          {lang === 'hu' ? 'Kattints egy sorra az ugráshoz' : 'Click a row to jump'}
-                        </span>
-                        <div className="flex items-center gap-1">
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => {
-                              navigator.clipboard?.writeText(fullLiveText).catch(() => {});
-                              setStatusMsg(lang === 'hu' ? 'Szöveges leírás másolva.' : 'Pattern instructions copied.');
-                            }}
-                            className="min-h-[32px] px-2.5 text-xs"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                            <span>{lang === 'hu' ? 'Másolás' : 'Copy'}</span>
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() =>
-                              triggerBlobDownload(new Blob([fullLiveText], { type: 'text/plain' }), `${safeFilename(doc.nm)}.txt`)
-                            }
-                            className="min-h-[32px] px-2.5 text-xs"
-                          >
-                            TXT
-                          </Button>
-                        </div>
-                      </div>
-
-                      <div className="space-y-1 font-mono text-xs">
-                        {livePatternRows.map((item) => {
-                          const isActive = item.rowNum === activeCursorRow;
-                          const rowMismatch = mismatchSet.has(item.rowNum);
-                          return (
-                            <button
-                              key={item.rowNum}
-                              type="button"
-                              onClick={() =>
-                                setCursor((prev) => ({ ...prev, r: Math.max(0, Math.min(doc.rows - 1, doc.rows - item.rowNum)) }))
-                              }
-                              className={cn(
-                                'group w-full rounded-kw-sm text-left px-2.5 py-2 flex items-start gap-2 cursor-pointer transition-colors',
-                                isActive ? 'bg-accent-soft font-bold text-ink' : 'bg-surface-subtle/60 hover:bg-surface-hover text-ink-secondary',
-                                rowMismatch && 'text-danger'
-                              )}
-                            >
-                              <span className="shrink-0 font-bold tabular-nums w-10">
-                                {lang === 'hu' ? `${item.rowNum}.` : `R${item.rowNum}`}
-                              </span>
-                              <span className="break-words flex-1">{item.text}</span>
-                              <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-0 group-hover:opacity-60 mt-0.5 transition-opacity" />
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* TAB 2: STITCH & FLOAT CHECKER (Plain Human Language) */}
-                  {rightTab === 'checks' && (
-                    <div className="space-y-2.5">
-                      {(analysis.mismatchRows.length > 0 || analysis.floatRows.length > 0 || analysis.multiColorRows.length > 0) && (
-                        <Alert
-                          tone={analysis.mismatchRows.length > 0 ? 'danger' : 'warning'}
-                          className="px-3 py-2.5 text-xs space-y-1"
-                        >
-                          {analysis.mismatchRows.length > 0 && (
-                            <div className="font-bold text-danger-fg">
-                              {t.checks.mismatch} {analysis.mismatchRows.join(', ')}
-                            </div>
-                          )}
-                          {analysis.floatRows.length > 0 && (
-                            <div className="text-danger-fg/90">
-                              {t.checks.floatWarn} {analysis.floatRows.slice(0, 8).join(', ')}
-                              {analysis.floatRows.length > 8 ? '…' : ''}
-                            </div>
-                          )}
-                          {analysis.multiColorRows.length > 0 && (
-                            <div className="text-danger-fg/90">
-                              {t.checks.colorWarn} {analysis.multiColorRows.slice(0, 8).join(', ')}
-                              {analysis.multiColorRows.length > 8 ? '…' : ''}
-                            </div>
-                          )}
-                        </Alert>
-                      )}
-
-                      <div className="flex items-center justify-between gap-2 text-xs bg-surface-subtle rounded-kw-sm px-2.5 py-2 tabular-nums">
-                        <div className="font-semibold text-ink">
-                          {activeRowAnalysis ? (
-                            activeRowAnalysis.status === 'mismatch' ? (
-                              <span className="text-danger">{activeRowAnalysis.message}</span>
-                            ) : (
-                              <span>
-                                {lang === 'hu'
-                                  ? `${activeCursorRow}. sor: ${activeRowAnalysis.uses} szemből ${activeRowAnalysis.made} lesz`
-                                  : `Row ${activeCursorRow}: uses ${activeRowAnalysis.uses}, makes ${activeRowAnalysis.made}`}
-                              </span>
-                            )
-                          ) : (
-                            <span>
-                              {doc.cols} → {doc.cols}
-                            </span>
-                          )}
-                        </div>
-                        <label className="inline-flex items-center gap-1.5 text-ink-secondary font-semibold shrink-0">
-                          <span>{lang === 'hu' ? 'Max szál' : 'Max float'}</span>
-                          <Input
-                            compact
-                            type="number"
-                            min={3}
-                            max={20}
-                            value={floatLimit}
-                            onChange={(e) => setFloatLimit(Math.max(3, Math.min(20, Number(e.target.value) || 5)))}
-                            className="w-14 min-h-[32px] py-1 px-1.5 text-right text-xs tabular-nums"
-                          />
-                        </label>
-                      </div>
-
-                      <TableWrap>
-                        <table className="w-full text-xs tabular-nums">
-                          <thead className="bg-surface-subtle text-ink-secondary sticky top-0">
-                            <tr>
-                              <th className="px-2 py-1.5 text-left">{lang === 'hu' ? 'Sor' : 'Row'}</th>
-                              <th className="px-2 py-1.5 text-right">{lang === 'hu' ? 'Indul' : 'Uses'}</th>
-                              <th className="px-2 py-1.5 text-right">{lang === 'hu' ? 'Lesz' : 'Makes'}</th>
-                              <th className="px-2 py-1.5 text-right">{lang === 'hu' ? 'Max szál' : 'Float'}</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-line">
-                            {analysis.rows.map((r) => {
-                              const isActive = r.rowNum === activeCursorRow;
-                              return (
-                                <tr
-                                  key={r.rowNum}
-                                  onClick={() => {
-                                    setCursor((prev) => ({ ...prev, r: Math.max(0, Math.min(doc.rows - 1, doc.rows - r.rowNum)) }));
-                                  }}
-                                  className={cn(
-                                    'cursor-pointer transition-colors',
-                                    r.status === 'mismatch'
-                                      ? 'bg-danger-surface text-danger-fg font-bold'
-                                      : r.maxFloat > floatLimit
-                                      ? 'bg-warning-surface text-warning-fg font-semibold'
-                                      : isActive
-                                      ? 'bg-accent-soft text-ink font-bold'
-                                      : 'hover:bg-surface-hover'
-                                  )}
-                                >
-                                  <td className="px-2 py-1.5">
-                                    {isActive ? '▸ ' : ''}
-                                    {r.rowNum}
-                                  </td>
-                                  <td className="px-2 py-1.5 text-right">{r.uses}</td>
-                                  <td className="px-2 py-1.5 text-right">{r.made}</td>
-                                  <td className="px-2 py-1.5 text-right">{r.maxFloat || '–'}</td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </TableWrap>
-                    </div>
-                  )}
-
-                  {/* TAB 3: LEGEND / KEY + SPOTLIGHT HIGHLIGHT */}
-                  {rightTab === 'legend' && (
-                    <div className="space-y-3">
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs font-bold text-ink-secondary">
-                          <span>{lang === 'hu' ? 'Fonalak (kattints a kiemeléshez)' : 'Yarns (click to spotlight)'}</span>
-                          <span className="font-mono tabular-nums">{formatDimensionsCm(doc.cols, doc.rows, doc.gauge)}</span>
-                        </div>
-                        <div className="space-y-1.5">
-                          {doc.pal.map((hex, idx) => {
-                            const st = yarnStats[idx];
-                            const highlighted = highlightYarn === idx;
-                            return (
-                              <button
-                                key={`leg-y-${idx}`}
-                                type="button"
-                                aria-pressed={highlighted}
-                                onClick={() => setHighlightYarn((prev) => (prev === idx ? null : idx))}
-                                className={cn(
-                                  'group w-full flex items-center justify-between gap-2 rounded-kw-sm border-0 px-2.5 py-2 text-xs cursor-pointer tabular-nums active:translate-y-[1px] active:shadow-none transition-colors',
-                                  highlighted
-                                    ? 'bg-accent-soft font-semibold text-ink shadow-[var(--kw-btn-shadow-primary)]'
-                                    : 'bg-surface-subtle/85 text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)]'
-                                )}
-                              >
-                                <span className="inline-flex items-center gap-2">
-                                  <span
-                                    className="w-5 h-5 rounded-full border border-line-strong flex items-center justify-center font-mono text-[11px] font-bold"
-                                    style={{ backgroundColor: hex, color: contrastInk(hex) }}
-                                  >
-                                    {YARN_LETTERS[idx]}
-                                  </span>
-                                  <span className="font-medium">
-                                    {lang === 'hu' ? `Fonal ${YARN_LETTERS[idx]}` : `Yarn ${YARN_LETTERS[idx]}`}
-                                  </span>
-                                </span>
-                                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-ink-muted">
-                                  <span>{st.pct}% · ~{st.meters}m · ~{st.grams}g</span>
-                                  <Eye className={cn('w-3.5 h-3.5 transition-opacity', highlighted ? 'opacity-100 text-ink' : 'opacity-35 group-hover:opacity-100')} />
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="pt-3 space-y-1.5">
-                        <div className="text-xs font-semibold text-ink-secondary">
-                          {lang === 'hu' ? 'Használt szemjelek (kattints a kiemeléshez)' : 'Used stitches (click to spotlight)'}
-                        </div>
-                        <div className="space-y-1.5">
-                          {usedLegendStitches.map((st) => {
-                            const highlighted = highlightSym === st.idx;
-                            return (
-                              <button
-                                key={`leg-s-${st.idx}`}
-                                type="button"
-                                aria-pressed={highlighted}
-                                onClick={() => setHighlightSym((prev) => (prev === st.idx ? null : st.idx))}
-                                className={cn(
-                                  'group w-full flex items-center gap-2 rounded-kw-sm border-0 px-2.5 py-1.5 text-left text-xs cursor-pointer active:translate-y-[1px] active:shadow-none transition-colors',
-                                  highlighted
-                                    ? 'bg-accent-soft font-semibold text-ink shadow-[var(--kw-btn-shadow-primary)]'
-                                    : 'bg-surface-subtle/85 text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)]'
-                                )}
-                              >
-                                <span className="w-6 h-6 rounded-[3px] bg-surface flex items-center justify-center font-semibold text-sm shrink-0">
-                                  {st.glyph}
-                                </span>
-                                <span className="font-mono font-semibold shrink-0">{st.code}</span>
-                                <span className="text-ink-muted truncate flex-1">
-                                  {(lang === 'hu' ? st.titleHu : st.titleEn).split('(')[0].trim()}
-                                </span>
-                                <Eye className={cn('w-3.5 h-3.5 shrink-0 transition-opacity', highlighted ? 'opacity-100 text-ink' : 'opacity-35 group-hover:opacity-100')} />
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Pinned Bottom Modal Trigger: Grid Editor */}
-                <div className="shrink-0 bg-surface px-2.5 pt-2 pb-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!instructionsText.trim()) generateRowInstructions();
-                      setGridEditorTab('text');
-                      setGridEditorModalOpen(true);
-                    }}
-                    className="w-full flex items-center justify-between gap-2 min-h-[36px] px-2.5 py-1.5 rounded-kw-sm border-0 bg-surface-subtle/90 hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none text-xs font-semibold text-ink cursor-pointer transition-colors"
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <FileCode2 className="w-4 h-4 shrink-0 text-ink-muted" />
-                      <span className="truncate">{lang === 'hu' ? 'Rácsszerkesztő' : 'Grid editor'}</span>
-                    </span>
-                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0 text-ink-muted" />
-                  </button>
+                  </ListRowButton>
                 </div>
               </>
             )}
@@ -4351,32 +4054,34 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
         {!knitMode && !zenMode && (
           <aside
             aria-label={lang === 'hu' ? 'Tabletes jobb eszköztár' : 'Tablet right toolbar'}
-            className="hidden md:flex lg:hidden order-3 shrink-0 w-[62px] border-l border-line bg-surface sticky top-12 h-[calc(100dvh-97px)] flex-col items-center gap-1.5 py-2 px-1.5 overflow-y-auto"
+            className="hidden md:flex lg:hidden order-3 shrink-0 w-[52px] rounded-kw-lg bg-surface shadow-[var(--kw-island-light),var(--kw-shadow-sm)] flex-col items-center gap-1.5 py-2 px-1.5 overflow-y-auto"
           >
             <Button
-              variant="secondary"
+              variant="rail"
               size="icon"
+              fn="draw"
               disabled={undoStack.length === 0}
               onClick={handleUndo}
               title={t.toolbar.undo}
               aria-label={t.toolbar.undo}
-              className="w-full min-h-[44px]"
+              className="w-full min-h-[40px]"
             >
               <Undo2 className="w-4 h-4" />
             </Button>
             <Button
-              variant="secondary"
+              variant="rail"
               size="icon"
+              fn="draw"
               disabled={redoStack.length === 0}
               onClick={handleRedo}
               title={t.toolbar.redo}
               aria-label={t.toolbar.redo}
-              className="w-full min-h-[44px]"
+              className="w-full min-h-[40px]"
             >
               <Redo2 className="w-4 h-4" />
             </Button>
 
-            <div className="w-full pt-2.5 flex flex-col gap-1.5">
+            <div className="w-full pt-1.5 flex flex-col gap-1.5">
               <button
                 type="button"
                 onClick={() => setTouchSheet((s) => (s === 'stitches' ? null : 'stitches'))}
@@ -4384,10 +4089,10 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                 aria-label={t.panels.symbols}
                 title={t.panels.symbols}
                 className={cn(
-                  'w-full min-h-[44px] rounded-kw-sm border-0 flex items-center justify-center font-semibold text-base cursor-pointer active:translate-y-[1px] active:shadow-none transition-colors',
+                  'w-full min-h-[40px] rounded-kw-sm border-0 flex items-center justify-center font-semibold text-base cursor-pointer transition-colors',
                   touchSheet === 'stitches'
-                    ? 'bg-accent text-accent-fg shadow-[var(--kw-btn-shadow-primary)]'
-                    : 'bg-surface-subtle/90 text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)]'
+                    ? 'bg-surface-hover text-fn-draw-ink shadow-[var(--kw-btn-shadow)]'
+                    : 'bg-surface-recessed text-ink hover:bg-surface-hover'
                 )}
               >
                 {(allStitches[curSym] ?? allStitches[0])?.glyph ?? '■'}
@@ -4400,14 +4105,14 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                 aria-label={t.panels.yarns}
                 title={t.panels.yarns}
                 className={cn(
-                  'w-full min-h-[44px] rounded-kw-sm border-0 flex items-center justify-center cursor-pointer active:translate-y-[1px] active:shadow-none transition-colors',
+                  'w-full min-h-[40px] rounded-kw-sm border-0 flex items-center justify-center cursor-pointer transition-colors',
                   touchSheet === 'yarn'
-                    ? 'bg-accent-soft shadow-[var(--kw-btn-shadow-primary)]'
-                    : 'bg-surface-subtle/90 hover:bg-surface-hover shadow-[var(--kw-btn-shadow)]'
+                    ? 'bg-surface-hover shadow-[var(--kw-btn-shadow)]'
+                    : 'bg-surface-recessed hover:bg-surface-hover'
                 )}
               >
                 <span
-                  className="w-6 h-6 rounded-kw-sm border border-line-strong flex items-center justify-center font-mono text-xs font-bold"
+                  className="w-6 h-6 rounded-kw-sm shadow-[inset_0_0_0_1px_rgba(128,134,148,0.4)] flex items-center justify-center font-mono text-xs font-bold"
                   style={{
                     backgroundColor: doc.pal[curYarn] ?? DEFAULT_PALETTE[0],
                     color: contrastInk(doc.pal[curYarn] ?? DEFAULT_PALETTE[0]),
@@ -4419,56 +4124,58 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
 
               <button
                 type="button"
-                onClick={() => setTouchSheet((s) => (s === 'inspector' ? null : 'inspector'))}
-                aria-expanded={touchSheet === 'inspector'}
+                onClick={() => setInspectorModalOpen((v) => !v)}
+                aria-expanded={inspectorModalOpen}
                 aria-label={t.toolbar.rightPanel}
                 title={t.toolbar.rightPanel}
                 className={cn(
-                  'relative w-full min-h-[44px] rounded-kw-sm border-0 flex items-center justify-center cursor-pointer active:translate-y-[1px] active:shadow-none transition-colors',
-                  touchSheet === 'inspector'
-                    ? 'bg-accent text-accent-fg shadow-[var(--kw-btn-shadow-primary)]'
-                    : 'bg-surface-subtle/90 text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)]'
+                  'relative w-full min-h-[40px] rounded-kw-sm border-0 flex items-center justify-center cursor-pointer transition-colors',
+                  analysis.mismatchRows.length > 0
+                    ? 'bg-fn-danger-soft text-fn-danger-ink'
+                    : inspectorModalOpen
+                    ? 'bg-surface-hover text-fn-knit-ink shadow-[var(--kw-btn-shadow)]'
+                    : 'bg-surface-recessed text-ink-secondary hover:bg-surface-hover hover:text-ink'
                 )}
               >
                 {analysis.mismatchRows.length > 0 || analysis.floatRows.length > 0 ? (
-                  <AlertTriangle
-                    className={cn('w-4 h-4', analysis.mismatchRows.length > 0 ? 'text-danger' : 'text-warning')}
-                  />
+                  <AlertTriangle className="w-4 h-4" />
                 ) : (
                   <ClipboardCheck className="w-4 h-4" />
                 )}
               </button>
             </div>
 
-            <div className="w-full pt-2.5 mt-auto flex flex-col gap-1">
+            <div className="w-full pt-1.5 mt-auto flex flex-col gap-1">
               <ToggleButton
                 layout="tile"
-                tone="neutral"
+                fn="canvas"
                 pressed={view === 'k'}
                 onClick={() => setView(view === 'g' ? 'k' : 'g')}
                 title={view === 'g' ? t.toolbar.knitted : t.toolbar.grid}
                 aria-label={view === 'g' ? t.toolbar.knitted : t.toolbar.grid}
-                className="w-full min-h-[44px] py-1"
+                className="w-full min-h-[40px] py-1"
               >
                 <Grid className="w-4 h-4" />
               </ToggleButton>
               <Button
-                variant="secondary"
+                variant="rail"
                 size="icon"
+                fn="canvas"
                 onClick={() => setZoom(computeFitZoom())}
                 title={t.toolbar.fit}
                 aria-label={t.toolbar.fit}
-                className="w-full min-h-[44px] text-[11px] font-mono"
+                className="w-full min-h-[40px] text-[10px] font-mono"
               >
                 {t.toolbar.fit}
               </Button>
               <Button
-                variant="secondary"
+                variant="rail"
                 size="icon"
+                fn="canvas"
                 onClick={() => setZenMode(true)}
                 title={lang === 'hu' ? 'Zen mód' : 'Zen mode'}
                 aria-label={lang === 'hu' ? 'Zen mód' : 'Zen mode'}
-                className="w-full min-h-[44px]"
+                className="w-full min-h-[40px]"
               >
                 <Maximize2 className="w-4 h-4" />
               </Button>
@@ -4476,6 +4183,163 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
           </aside>
         )}
       </div>
+
+      {/* BOTTOM THUMB-ZONE KNIT DOCK */}
+      {knitMode && (
+        <div className="shrink-0 rounded-kw-lg bg-surface px-3 sm:px-5 py-2.5 space-y-2 shadow-[var(--kw-island-light),var(--kw-shadow-md)]">
+          {trackerChunks.length > 0 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+              {trackerChunks.map((chunk, idx) => {
+                const done = doneStepIdxs.includes(idx);
+                const bgHex = chunk.yarnIdx >= 0 ? doc.pal[chunk.yarnIdx] ?? DEFAULT_PALETTE[0] : undefined;
+                const fgHex = bgHex ? contrastInk(bgHex) : undefined;
+                const label = lang === 'hu' ? chunk.labelHu : chunk.labelEn;
+                const tip = getGlossaryTip(chunk.code, lang);
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    aria-pressed={done}
+                    title={tip ?? undefined}
+                    onClick={() => {
+                      setDoneStepIdxs((prev) => (prev.includes(idx) ? prev.filter((x) => x !== idx) : [...prev, idx]));
+                      if (chunk.code !== 'k' && chunk.code !== 'p' && tip) {
+                        setKnitTipCode((prev) => (prev === chunk.code ? null : chunk.code));
+                      }
+                    }}
+                    className={cn(
+                      'inline-flex items-center gap-2 min-h-[40px] sm:min-h-[44px] px-3 py-1.5 rounded-kw-sm border-0 text-sm sm:text-base font-bold whitespace-nowrap shrink-0 cursor-pointer transition-opacity',
+                      done
+                        ? 'bg-surface-subtle text-ink-muted line-through opacity-50 shadow-none'
+                        : 'bg-surface-subtle/90 text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none'
+                    )}
+                  >
+                    {!chunk.isNoStitch && bgHex ? (
+                      <span
+                        className="w-6 h-6 rounded-kw-sm shadow-[inset_0_0_0_1px_rgba(128,134,148,0.4)] flex items-center justify-center font-mono text-xs font-extrabold shrink-0"
+                        style={{ backgroundColor: bgHex, color: fgHex }}
+                      >
+                        {YARN_LETTERS[chunk.yarnIdx]}
+                      </span>
+                    ) : (
+                      <span className="w-6 h-6 rounded-kw-sm bg-surface flex items-center justify-center font-mono text-xs font-bold shrink-0">
+                        ×
+                      </span>
+                    )}
+                    <span className="tabular-nums">
+                      {chunk.isCableRepeat
+                        ? `${chunk.count > 1 ? `${chunk.count}× ` : ''}${label}`
+                        : `${chunk.count} ${label}`}
+                    </span>
+                    {done && <Check className="w-4 h-4 text-success shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {knitTipCode && getGlossaryTip(knitTipCode, lang) && (
+            <div className="flex items-center justify-between gap-2 rounded-kw-sm bg-fn-file-soft/85 px-2.5 py-1.5 text-xs text-ink">
+              <span className="min-w-0">
+                <strong className="font-mono mr-1.5">{knitTipCode}:</strong>
+                <span>{getGlossaryTip(knitTipCode, lang)}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setKnitTipCode(null)}
+                aria-label={lang === 'hu' ? 'Tipp bezárása' : 'Dismiss tip'}
+                className="w-6 h-6 rounded-kw-sm border-0 flex items-center justify-center text-ink-muted hover:text-ink cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {usedLegendStitches.some((st) => st.idx > 0) && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-ink-secondary shrink-0">
+                <Highlighter className="w-3.5 h-3.5 text-fn-knit-ink" />
+                <span>{lang === 'hu' ? 'Jelölő:' : 'Marker:'}</span>
+              </span>
+              {usedLegendStitches
+                .filter((st) => st.idx > 0)
+                .map((st) => {
+                  const active = highlightSym === st.idx;
+                  const tip = getGlossaryTip(st.code, lang);
+                  return (
+                    <button
+                      key={`mk-${st.idx}`}
+                      type="button"
+                      aria-pressed={active}
+                      title={tip ?? (lang === 'hu' ? st.titleHu : st.titleEn)}
+                      onClick={() => {
+                        setHighlightSym((prev) => (prev === st.idx ? null : st.idx));
+                        if (tip) setKnitTipCode((prev) => (prev === st.code ? null : st.code));
+                      }}
+                      className={cn(
+                        'min-h-[34px] px-2.5 rounded-kw-sm border-0 font-mono text-xs font-bold shrink-0 cursor-pointer active:translate-y-[1px] active:shadow-none',
+                        active
+                          ? 'bg-fn-knit text-fn-knit-fg shadow-[var(--kw-btn-shadow-primary)]'
+                          : 'bg-fn-knit-soft text-ink hover:bg-fn-knit/40 shadow-[var(--kw-btn-shadow)]'
+                      )}
+                    >
+                      {st.glyph} {st.code}
+                    </button>
+                  );
+                })}
+              {(highlightSym !== null || highlightYarn !== null) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHighlightSym(null);
+                    setHighlightYarn(null);
+                  }}
+                  className="min-h-[34px] px-2.5 rounded-kw-sm border-0 bg-fn-danger-soft text-xs font-bold text-fn-danger-ink hover:bg-fn-danger/25 shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none shrink-0 cursor-pointer"
+                >
+                  {lang === 'hu' ? 'Törlés' : 'Clear'}
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Primary One-Handed Thumb Controls */}
+          <div className="flex items-center gap-2 sm:gap-3">
+            <Button
+              variant="secondary"
+              fn="knit"
+              onClick={retreatKnitRow}
+              className="min-h-[52px] min-w-[56px] sm:min-w-[68px] rounded-kw-md"
+              aria-label={t.tracker.prev}
+            >
+              <ChevronLeft className="w-6 h-6" />
+            </Button>
+            <div className="px-2 sm:px-3 text-center shrink-0">
+              <div className="font-mono text-2xl sm:text-3xl font-bold tabular-nums text-ink leading-none">
+                {doc.trk || '–'}
+                <span className="text-sm font-semibold text-ink-secondary"> / {doc.rows}</span>
+              </div>
+            </div>
+            <Button
+              variant="primary"
+              size="lg"
+              fn="knit"
+              onClick={advanceKnitRow}
+              className="flex-1 min-h-[52px] text-base sm:text-lg"
+            >
+              <span>{t.tracker.next}</span>
+              <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
+            </Button>
+            <button
+              type="button"
+              onClick={advanceKnitRow}
+              title={lang === 'hu' ? 'Koppints ide a következő sorra ugráshoz' : 'Tap here to advance to the next row'}
+              className="hidden lg:block max-w-md truncate text-left font-mono text-xs font-medium text-ink border-0 bg-fn-knit-soft/75 hover:bg-fn-knit/25 rounded-kw-sm px-3 py-3 shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none cursor-pointer"
+            >
+              {trackerText}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* PHONE (< 768px) FLOATING ISLANDS + SHARED TOUCH SHEETS (< 1024px) */}
       {!knitMode && (
@@ -4485,9 +4349,6 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
             onChangeDoc={onChangeDoc}
             pushUndo={pushUndo}
             lang={lang}
-            onToggleLang={onToggleLang}
-            theme={theme}
-            onToggleTheme={onToggleTheme}
             zenMode={zenMode}
             onToggleZen={() => setZenMode((v) => !v)}
             stylusOnly={stylusOnly}
@@ -4526,36 +4387,28 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
             view={view}
             setView={setView}
             analysis={analysis}
-            activeCursorRow={activeCursorRow}
-            activeLiveRow={activeLiveRow}
-            activeRowAnalysis={activeRowAnalysis}
-            livePatternRows={livePatternRows}
-            mismatchSet={mismatchSet}
-            fullLiveText={fullLiveText}
-            floatLimit={floatLimit}
-            setFloatLimit={setFloatLimit}
-            usedLegendStitches={usedLegendStitches}
-            rightTab={rightTab}
-            setRightTab={setRightTab}
-            onJumpToRow={(rowNum) =>
-              setCursor((prev) => ({ ...prev, r: Math.max(0, Math.min(doc.rows - 1, doc.rows - rowNum)) }))
-            }
-            onOpenCustomStitch={() => setCustomStitchModalOpen(true)}
-            onOpenGridEditor={() => {
-              if (!instructionsText.trim()) generateRowInstructions();
-              setGridEditorTab('text');
-              setGridEditorModalOpen(true);
+            inspectorOpen={inspectorModalOpen}
+            onOpenInspector={() => {
+              if (analysis.mismatchRows.length > 0 || analysis.floatRows.length > 0) {
+                jumpToFirstIssue();
+              } else {
+                setInspectorModalOpen(true);
+              }
             }}
-            onOpenDrawer={(d) => setActiveDrawer(d)}
+            onOpenCustomStitch={() => setCustomStitchModalOpen(true)}
             onOpenCommandPalette={() => {
               setCommandQuery('');
               setCommandOpen(true);
             }}
-            onClearPattern={handleClearPattern}
-            onEdgeRow={handleEdgeRow}
-            onEdgeCol={handleEdgeCol}
+            onOpenFills={() => {
+              setPatternSizeOpen(false);
+              setActiveDrawer('fills');
+            }}
+            onOpenCanvasDrawer={() => {
+              setPatternSizeOpen(true);
+              setActiveDrawer('pattern');
+            }}
             setStatusMsg={setStatusMsg}
-            resetSignal={islandsResetCounter}
             activeSheet={touchSheet}
             setActiveSheet={setTouchSheet}
           />
@@ -4578,48 +4431,23 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
             yarnStats={yarnStats}
             showYarnLetters={showYarnLetters}
             onToggleYarnLetters={() => setShowYarnLetters((v) => !v)}
-            highlightYarn={highlightYarn}
-            setHighlightYarn={setHighlightYarn}
-            highlightSym={highlightSym}
-            setHighlightSym={setHighlightSym}
-            analysis={analysis}
-            activeCursorRow={activeCursorRow}
-            activeLiveRow={activeLiveRow}
-            activeRowAnalysis={activeRowAnalysis}
-            livePatternRows={livePatternRows}
-            mismatchSet={mismatchSet}
-            fullLiveText={fullLiveText}
-            floatLimit={floatLimit}
-            setFloatLimit={setFloatLimit}
-            usedLegendStitches={usedLegendStitches}
-            rightTab={rightTab}
-            setRightTab={setRightTab}
-            onJumpToRow={(rowNum) =>
-              setCursor((prev) => ({ ...prev, r: Math.max(0, Math.min(doc.rows - 1, doc.rows - rowNum)) }))
-            }
             onOpenCustomStitch={() => setCustomStitchModalOpen(true)}
-            onOpenGridEditor={() => {
-              if (!instructionsText.trim()) generateRowInstructions();
-              setGridEditorTab('text');
-              setGridEditorModalOpen(true);
-            }}
-            setStatusMsg={setStatusMsg}
           />
         </>
       )}
 
-      {/* Fingertip Offset Touch Loupe (Only visible while actively dragging a touch stroke) */}
+      {/* Fingertip Offset Touch Loupe */}
       {touchLoupe && !knitMode && !activeDrawer && !commandOpen && (
         <div
           aria-hidden="true"
-          className="fixed pointer-events-none z-50 flex items-center gap-2 rounded-kw-md border border-line-strong bg-surface/95 backdrop-blur-md shadow-kw-lg px-2.5 py-1.5 font-mono text-xs font-semibold text-ink tabular-nums"
+          className="fixed pointer-events-none z-50 flex items-center gap-2 rounded-kw-md border-0 bg-surface/95 backdrop-blur-md shadow-[var(--kw-island-light),var(--kw-shadow-lg)] px-2.5 py-1.5 font-mono text-xs font-semibold text-ink tabular-nums"
           style={{
             left: Math.max(12, Math.min(typeof window !== 'undefined' ? window.innerWidth - 180 : 300, touchLoupe.clientX - 74)),
             top: Math.max(58, touchLoupe.clientY - 82),
           }}
         >
           <span
-            className="w-5 h-5 rounded-[2.5px] border border-line-strong flex items-center justify-center text-[11px] font-bold shrink-0"
+            className="w-5 h-5 rounded-[2.5px] shadow-[inset_0_0_0_1px_rgba(128,134,148,0.4)] flex items-center justify-center text-[11px] font-bold shrink-0"
             style={{
               backgroundColor:
                 doc.grid[touchLoupe.r]?.[touchLoupe.k] >= 0
@@ -4640,11 +4468,11 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
         </div>
       )}
 
-      {/* Cursor-Attached Studio Ghost HUD (Mouse/Pen Hover) */}
+      {/* Cursor-Attached Studio Ghost HUD */}
       {hoverHud && !knitMode && !activeDrawer && !commandOpen && (
         <div
           aria-hidden="true"
-          className="fixed pointer-events-none z-40 rounded-kw-sm border border-line-strong bg-surface/95 backdrop-blur-md shadow-kw-md px-2.5 py-1 font-mono text-[11px] font-medium text-ink tabular-nums"
+          className="fixed pointer-events-none z-40 rounded-kw-sm border-0 bg-surface/95 backdrop-blur-md shadow-[var(--kw-island-light),var(--kw-shadow-md)] px-2.5 py-1 font-mono text-[11px] font-medium text-ink tabular-nums"
           style={{
             left: Math.min(typeof window !== 'undefined' ? window.innerWidth - 190 : 900, hoverHud.clientX + 16),
             top: Math.min(typeof window !== 'undefined' ? window.innerHeight - 56 : 700, hoverHud.clientY + 18),
@@ -4669,7 +4497,7 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
 
       {/* Searchable Command Palette (Ctrl/Cmd + K) */}
       <Modal open={commandOpen} onClose={() => setCommandOpen(false)} maxWidthClass="max-w-lg max-h-[80vh]">
-        <div className="border-b border-line px-4 py-3 flex items-center gap-2">
+        <div className="px-4 py-3 flex items-center gap-2">
           <Search className="w-4 h-4 text-ink-muted shrink-0" />
           <input
             autoFocus
@@ -4690,7 +4518,7 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
             Esc
           </Button>
         </div>
-        <div className="overflow-y-auto divide-y divide-line p-2 max-h-96">
+        <div className="overflow-y-auto space-y-0.5 p-2 max-h-96">
           {filteredCommands.length === 0 ? (
             <p className="p-4 text-sm text-ink-muted text-center">
               {lang === 'hu' ? 'Nincs találat.' : 'No matching command.'}
@@ -4714,19 +4542,19 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
         </div>
       </Modal>
 
-      {/* Transient Floating Status Toast (dark earthy feedback tone matching palette) */}
+      {/* Transient Floating Status Toast (neutral high-contrast surface so info != danger) */}
       {statusMsg && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-18 md:bottom-5 left-3 right-3 sm:left-auto sm:right-5 z-[var(--kw-z-toast)] sm:max-w-sm rounded-kw-md bg-danger-surface shadow-kw-lg px-4 py-2.5 flex items-center gap-3 text-[13px] font-medium text-danger-fg"
+          className="fixed bottom-18 md:bottom-5 left-3 right-3 sm:left-auto sm:right-5 z-[var(--kw-z-toast)] sm:max-w-sm rounded-kw-md bg-ink shadow-kw-lg px-4 py-2.5 flex items-center gap-3 text-[13px] font-medium text-canvas"
         >
           <span className="flex-1 tabular-nums">{statusMsg}</span>
           <button
             type="button"
             onClick={() => setStatusMsg('')}
             aria-label={lang === 'hu' ? 'Értesítés bezárása' : 'Dismiss notification'}
-            className="w-7 h-7 rounded-kw-sm flex items-center justify-center text-danger-fg/75 hover:text-danger-fg hover:bg-danger-surface-hover cursor-pointer shrink-0"
+            className="w-7 h-7 rounded-kw-sm flex items-center justify-center text-canvas/75 hover:text-canvas hover:bg-canvas/15 cursor-pointer shrink-0"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -4741,11 +4569,11 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
           aria-label={
             activeDrawer === 'fills'
               ? lang === 'hu'
-                ? 'Kitöltés és bélyegzők'
-                : 'Fills and Stamps'
+                ? 'Kitöltések és motívumok'
+                : 'Fills & Motifs'
               : lang === 'hu'
-              ? 'Minta, méret és export'
-              : 'Pattern, Size and Export'
+              ? 'Beállítások és export'
+              : 'Pattern & Export'
           }
           onClick={(e) => {
             if (e.target === e.currentTarget) setActiveDrawer(null);
@@ -4759,7 +4587,7 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                   ? { transform: `translateY(${drawerDragY}px)`, transition: 'none' }
                   : { transition: 'transform 180ms cubic-bezier(0.16, 1, 0.3, 1)' }
               }
-              className="fixed inset-x-0 bottom-0 max-h-[85dvh] rounded-t-[10px] border-t sm:static sm:ml-auto sm:w-full sm:max-w-md sm:h-full sm:max-h-none sm:rounded-none sm:border-t-0 sm:border-l border-line-strong bg-surface shadow-kw-lg flex flex-col pb-safe"
+              className="fixed inset-x-0 bottom-0 max-h-[85dvh] rounded-t-[10px] sm:static sm:ml-auto sm:w-full sm:max-w-md sm:h-full sm:max-h-none sm:rounded-none bg-surface shadow-kw-lg flex flex-col pb-safe"
             >
               <div
                 onPointerDown={(e) => {
@@ -4793,14 +4621,14 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                   drawerDragStartYRef.current = null;
                   setDrawerDragY(0);
                 }}
-                className="sticky top-0 z-10 bg-surface border-b border-line rounded-t-[10px] sm:rounded-none touch-none sm:touch-auto select-none"
+                className="sticky top-0 z-10 bg-surface rounded-t-[10px] sm:rounded-none touch-none sm:touch-auto select-none"
               >
                 <div className="sm:hidden pt-2.5 pb-1 flex justify-center cursor-grab active:cursor-grabbing">
                   <span className="w-10 h-1.5 rounded-full bg-line-strong" aria-hidden="true" />
                 </div>
                 <div className="px-5 py-3 flex items-center justify-between gap-3">
                   <h2 className="font-display text-base font-semibold text-ink">
-                    {lang === 'hu' ? 'Kitöltés és bélyegzők' : 'Fills and Stamps'}
+                    {lang === 'hu' ? 'Kitöltések és motívumok' : 'Fills & Motifs'}
                   </h2>
                   <Button variant="ghost" size="sm" onClick={() => setActiveDrawer(null)} className="min-h-[38px]">
                     <X className="w-4 h-4" />
@@ -4810,6 +4638,11 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
               </div>
 
               <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3">
+                <p className="text-xs text-ink-secondary leading-relaxed">
+                  {lang === 'hu'
+                    ? 'Töltsd ki gyorsan az egész rácsot (vagy a kijelölést) klasszikus kötésmintákkal, vagy ments el saját motívumokat későbbi használatra.'
+                    : 'Quickly fill the grid (or your selection) with classic stitch patterns, or save reusable motif stamps for later.'}
+                </p>
                 <CollapsiblePanel title={t.panels.fills} defaultOpen>
                   <div className="mt-3 space-y-2.5 text-sm">
                     <Select compact value={fillType} onChange={(e) => setFillType(e.target.value as typeof fillType)}>
@@ -4854,6 +4687,7 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                     )}
                     <Button
                       variant="primary"
+                      fn="draw"
                       onClick={() => {
                         handleApplyFillPattern();
                         setActiveDrawer(null);
@@ -4876,7 +4710,7 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                           value={stampName}
                           onChange={(e) => setStampName(e.target.value)}
                         />
-                        <Button variant="primary" onClick={handleSaveStamp} className="w-full">
+                        <Button variant="primary" fn="draw" onClick={handleSaveStamp} className="w-full">
                           {t.panels.saveStamp}
                         </Button>
                       </div>
@@ -4894,6 +4728,7 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                           <div key={st.id} className="flex items-center gap-1.5">
                             <Button
                               variant="secondary"
+                              fn="draw"
                               onClick={() => {
                                 setPendingStamp(st);
                                 setActiveDrawer(null);
@@ -4930,7 +4765,7 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                   ? { transform: `translateY(${drawerDragY}px)`, transition: 'none' }
                   : { transition: 'transform 180ms cubic-bezier(0.16, 1, 0.3, 1)' }
               }
-              className="fixed inset-x-0 bottom-0 max-h-[85dvh] rounded-t-[10px] border-t sm:static sm:ml-auto sm:w-full sm:max-w-md sm:h-full sm:max-h-none sm:rounded-none sm:border-t-0 sm:border-l border-line-strong bg-surface shadow-kw-lg flex flex-col pb-safe"
+              className="fixed inset-x-0 bottom-0 max-h-[85dvh] rounded-t-[10px] sm:static sm:ml-auto sm:w-full sm:max-w-md sm:h-full sm:max-h-none sm:rounded-none bg-surface shadow-kw-lg flex flex-col pb-safe"
             >
               <div
                 onPointerDown={(e) => {
@@ -4964,14 +4799,14 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                   drawerDragStartYRef.current = null;
                   setDrawerDragY(0);
                 }}
-                className="sticky top-0 z-10 bg-surface border-b border-line rounded-t-[10px] sm:rounded-none touch-none sm:touch-auto select-none"
+                className="sticky top-0 z-10 bg-surface rounded-t-[10px] sm:rounded-none touch-none sm:touch-auto select-none"
               >
                 <div className="sm:hidden pt-2.5 pb-1 flex justify-center cursor-grab active:cursor-grabbing">
                   <span className="w-10 h-1.5 rounded-full bg-line-strong" aria-hidden="true" />
                 </div>
                 <div className="px-5 py-3 flex items-center justify-between gap-3">
                   <h2 className="font-display text-base font-semibold text-ink">
-                    {lang === 'hu' ? 'Minta, méret és export' : 'Pattern, Size and Export'}
+                    {lang === 'hu' ? 'Beállítások és export' : 'Pattern & Export'}
                   </h2>
                   <Button variant="ghost" size="sm" onClick={() => setActiveDrawer(null)} className="min-h-[38px]">
                     <X className="w-4 h-4" />
@@ -4995,43 +4830,50 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                       />
                     </label>
 
-                    <div className="grid grid-cols-2 gap-2">
-                      <label className="block">
-                        <FieldLabel className="mb-1">{t.panels.stitches10}</FieldLabel>
-                        <Input
-                          compact
-                          type="number"
-                          min={5}
-                          max={60}
-                          value={doc.gauge.s}
-                          onChange={(e) =>
-                            onChangeDoc({
-                              ...doc,
-                              gauge: { ...doc.gauge, s: Math.min(60, Math.max(5, Number(e.target.value) || 22)) },
-                              updatedAt: Date.now(),
-                            })
-                          }
-                          className="tabular-nums"
-                        />
-                      </label>
-                      <label className="block">
-                        <FieldLabel className="mb-1">{t.panels.rows10}</FieldLabel>
-                        <Input
-                          compact
-                          type="number"
-                          min={5}
-                          max={80}
-                          value={doc.gauge.r}
-                          onChange={(e) =>
-                            onChangeDoc({
-                              ...doc,
-                              gauge: { ...doc.gauge, r: Math.min(80, Math.max(5, Number(e.target.value) || 30)) },
-                              updatedAt: Date.now(),
-                            })
-                          }
-                          className="tabular-nums"
-                        />
-                      </label>
+                    <div className="space-y-1.5">
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="block">
+                          <FieldLabel className="mb-1">{t.panels.stitches10}</FieldLabel>
+                          <Input
+                            compact
+                            type="number"
+                            min={5}
+                            max={60}
+                            value={doc.gauge.s}
+                            onChange={(e) =>
+                              onChangeDoc({
+                                ...doc,
+                                gauge: { ...doc.gauge, s: Math.min(60, Math.max(5, Number(e.target.value) || 22)) },
+                                updatedAt: Date.now(),
+                              })
+                            }
+                            className="tabular-nums"
+                          />
+                        </label>
+                        <label className="block">
+                          <FieldLabel className="mb-1">{t.panels.rows10}</FieldLabel>
+                          <Input
+                            compact
+                            type="number"
+                            min={5}
+                            max={80}
+                            value={doc.gauge.r}
+                            onChange={(e) =>
+                              onChangeDoc({
+                                ...doc,
+                                gauge: { ...doc.gauge, r: Math.min(80, Math.max(5, Number(e.target.value) || 30)) },
+                                updatedAt: Date.now(),
+                              })
+                            }
+                            className="tabular-nums"
+                          />
+                        </label>
+                      </div>
+                      <p className="text-[11px] text-ink-muted leading-snug">
+                        {lang === 'hu'
+                          ? 'Mérd le a próbakötéseden, hány szem és sor ad ki 10×10 cm-t — ebből számolja az app a valódi cm-méretet.'
+                          : 'Measure stitches & rows per 10×10 cm swatch so real cm dimensions stay accurate.'}
+                      </p>
                     </div>
 
                     <label className="block">
@@ -5051,11 +4893,12 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                     </label>
 
                     <div className="grid grid-cols-2 gap-2 pt-1">
-                      <Button variant="secondary" onClick={handleSaveKnitFile}>
+                      <Button variant="secondary" fn="file" onClick={handleSaveKnitFile}>
                         {t.panels.saveBackup}
                       </Button>
                       <Button
                         variant="secondary"
+                        fn="file"
                         onClick={() => {
                           setActiveDrawer(null);
                           onNewBlank();
@@ -5077,7 +4920,7 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                         <option value={3}>3×</option>
                       </Select>
                     </div>
-                    <div className="overflow-auto rounded-kw-sm border border-line bg-knit-bed p-1 flex justify-center">
+                    <div className="overflow-auto rounded-kw-sm border-0 bg-knit-bed p-1 flex justify-center">
                       <canvas ref={previewCanvasRef} className="max-w-full rounded-[2.5px]" />
                     </div>
                     <p className="text-ink-secondary font-medium tabular-nums">
@@ -5086,7 +4929,11 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                   </div>
                 </CollapsiblePanel>
 
-                <CollapsiblePanel title={t.panels.size}>
+                <CollapsiblePanel
+                  key={patternSizeOpen ? 'size-open' : 'size-closed'}
+                  title={t.panels.size}
+                  defaultOpen={patternSizeOpen}
+                >
                   <div className="mt-3 space-y-3 text-sm">
                     <div className="grid grid-cols-2 gap-2">
                       <label>
@@ -5115,11 +4962,12 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                       </label>
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
-                      <Button variant="primary" onClick={handleResize}>
+                      <Button variant="primary" fn="canvas" onClick={handleResize}>
                         {t.size.resize}
                       </Button>
                       <Button
                         variant="secondary"
+                        fn="canvas"
                         onClick={() => {
                           pushUndo(doc);
                           onChangeDoc({
@@ -5134,69 +4982,13 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                       </Button>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-1.5 border-t border-line pt-2.5">
-                      {(
-                        [
-                          {
-                            label: lang === 'hu' ? 'Felül (sor)' : 'Top row',
-                            onDec: () => handleEdgeRow('top', 'remove'),
-                            onInc: () => handleEdgeRow('top', 'add'),
-                            decDisabled: doc.rows <= 2,
-                            incDisabled: doc.rows >= 400,
-                          },
-                          {
-                            label: lang === 'hu' ? 'Alul (sor)' : 'Bottom row',
-                            onDec: () => handleEdgeRow('bottom', 'remove'),
-                            onInc: () => handleEdgeRow('bottom', 'add'),
-                            decDisabled: doc.rows <= 2,
-                            incDisabled: doc.rows >= 400,
-                          },
-                          {
-                            label: lang === 'hu' ? 'Balra (oszlop)' : 'Left col',
-                            onDec: () => handleEdgeCol('left', 'remove'),
-                            onInc: () => handleEdgeCol('left', 'add'),
-                            decDisabled: doc.cols <= 2,
-                            incDisabled: doc.cols >= 300,
-                          },
-                          {
-                            label: lang === 'hu' ? 'Jobbra (oszlop)' : 'Right col',
-                            onDec: () => handleEdgeCol('right', 'remove'),
-                            onInc: () => handleEdgeCol('right', 'add'),
-                            decDisabled: doc.cols <= 2,
-                            incDisabled: doc.cols >= 300,
-                          },
-                        ] as const
-                      ).map((dir) => (
-                        <div
-                          key={dir.label}
-                          className="flex items-center justify-between gap-1 rounded-kw-sm bg-surface-subtle/85 px-2 py-1"
-                        >
-                          <span className="text-[11px] font-medium text-ink-secondary truncate">{dir.label}</span>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              disabled={dir.decDisabled}
-                              onClick={dir.onDec}
-                              aria-label={`${dir.label} −1`}
-                              className="min-h-[30px] min-w-[28px] rounded-[2.5px] border-0 bg-surface flex items-center justify-center text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none disabled:opacity-35 cursor-pointer"
-                            >
-                              <Minus className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={dir.incDisabled}
-                              onClick={dir.onInc}
-                              aria-label={`${dir.label} +1`}
-                              className="min-h-[30px] min-w-[28px] rounded-[2.5px] border-0 bg-surface flex items-center justify-center text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none disabled:opacity-35 cursor-pointer"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                    <p className="text-[11px] text-ink-muted leading-snug">
+                      {lang === 'hu'
+                        ? 'Egyesével való bővítéshez vagy szűkítéshez használd a vászon 4 szélén lévő +/− gombokat.'
+                        : 'For quick 1-row or 1-column changes, use the +/− controls around the canvas edges.'}
+                    </p>
 
-                    <div className="border-t border-line pt-2.5 space-y-2">
+                    <div className="pt-3 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-ink-muted">{t.size.shift}</span>
                         <label className="flex items-center gap-2 cursor-pointer">
@@ -5204,28 +4996,28 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                             type="checkbox"
                             checked={shiftWrap}
                             onChange={(e) => setShiftWrap(e.target.checked)}
-                            className="w-5 h-5 accent-neutral-800 dark:accent-neutral-300"
+                            className="w-5 h-5 accent-[var(--kw-fn-canvas)]"
                           />
                           <span>{t.size.wrap}</span>
                         </label>
                       </div>
                       <div className="grid grid-cols-4 gap-1.5">
-                        <Button variant="icon" size="icon" onClick={() => handleShift(0, -1)} aria-label="Shift left" className="w-full">
+                        <Button variant="secondary" size="icon" fn="canvas" onClick={() => handleShift(0, -1)} aria-label="Shift left" className="w-full">
                           <ArrowLeft className="w-4 h-4" />
                         </Button>
-                        <Button variant="icon" size="icon" onClick={() => handleShift(-1, 0)} aria-label="Shift up" className="w-full">
+                        <Button variant="secondary" size="icon" fn="canvas" onClick={() => handleShift(-1, 0)} aria-label="Shift up" className="w-full">
                           <ArrowUp className="w-4 h-4" />
                         </Button>
-                        <Button variant="icon" size="icon" onClick={() => handleShift(1, 0)} aria-label="Shift down" className="w-full">
+                        <Button variant="secondary" size="icon" fn="canvas" onClick={() => handleShift(1, 0)} aria-label="Shift down" className="w-full">
                           <ArrowDown className="w-4 h-4" />
                         </Button>
-                        <Button variant="icon" size="icon" onClick={() => handleShift(0, 1)} aria-label="Shift right" className="w-full">
+                        <Button variant="secondary" size="icon" fn="canvas" onClick={() => handleShift(0, 1)} aria-label="Shift right" className="w-full">
                           <ArrowRight className="w-4 h-4" />
                         </Button>
                       </div>
                     </div>
 
-                    <div className="border-t border-line pt-2.5 flex items-end gap-2">
+                    <div className="pt-3 flex items-end gap-2">
                       <label className="flex-1">
                         <span className="text-[13px] font-medium text-ink-secondary">{t.size.stretchLabel}</span>
                         <Input
@@ -5238,29 +5030,22 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                           className="mt-1 tabular-nums"
                         />
                       </label>
-                      <Button variant="secondary" onClick={handleStretchRows}>
+                      <Button variant="secondary" fn="canvas" onClick={handleStretchRows}>
                         {t.size.stretchBtn}
                       </Button>
                     </div>
-                    <Button
-                      variant="danger"
-                      onClick={handleClearPattern}
-                      className="w-full"
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                      {t.size.reset}
-                    </Button>
                   </div>
                 </CollapsiblePanel>
 
                 <CollapsiblePanel title={t.panels.export} defaultOpen>
                   <div className="mt-3 space-y-2.5 text-sm">
                     <div className="grid grid-cols-2 gap-1.5">
-                      <Button variant="primary" onClick={() => setPngPreviewUrl(exportPNGDataUrl(doc, allStitches, lang))}>
+                      <Button variant="primary" fn="file" onClick={() => setPngPreviewUrl(exportPNGDataUrl(doc, allStitches, lang))}>
                         {t.export.png}
                       </Button>
                       <Button
                         variant="secondary"
+                        fn="file"
                         onClick={() => {
                           const svg = buildSVGChart(doc, false, allStitches, lang);
                           triggerBlobDownload(new Blob([svg], { type: 'image/svg+xml' }), `${safeFilename(doc.nm)}.svg`);
@@ -5270,6 +5055,7 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                       </Button>
                       <Button
                         variant="secondary"
+                        fn="file"
                         onClick={async () => {
                           const blob = await buildPdfBlob(doc, false, false, allStitches, lang);
                           triggerBlobDownload(blob, `${safeFilename(doc.nm)}.pdf`);
@@ -5279,6 +5065,7 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                       </Button>
                       <Button
                         variant="secondary"
+                        fn="file"
                         onClick={async () => {
                           const blob = await buildPdfBlob(doc, true, false, allStitches, lang);
                           triggerBlobDownload(blob, `${safeFilename(doc.nm)}-bw.pdf`);
@@ -5290,6 +5077,7 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
 
                     <Button
                       variant="secondary"
+                      fn="file"
                       onClick={async () => {
                         const blob = await buildPdfBlob(doc, false, true, allStitches, lang);
                         triggerBlobDownload(blob, `${safeFilename(doc.nm)}-tiled.pdf`);
@@ -5302,23 +5090,23 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
 
                     {pngPreviewUrl && (
                       <div className="space-y-1.5 pt-1">
-                        <img src={pngPreviewUrl} alt="Chart PNG export" className="w-full rounded-kw-sm border border-line-strong" />
+                        <img src={pngPreviewUrl} alt="Chart PNG export" className="w-full rounded-kw-sm" />
                         <a
                           href={pngPreviewUrl}
                           download={`${safeFilename(doc.nm)}.png`}
-                          className="inline-flex items-center justify-center gap-1.5 min-h-10 px-3.5 py-2 rounded-kw-sm border-0 bg-accent hover:bg-accent-hover text-accent-fg shadow-[var(--kw-btn-shadow-primary)] active:translate-y-[1px] active:shadow-none font-display font-bold text-xs w-full"
+                          className="inline-flex items-center justify-center gap-1.5 min-h-10 px-3.5 py-2 rounded-kw-sm border-0 bg-fn-file hover:bg-fn-file-hover text-fn-file-fg shadow-[var(--kw-btn-shadow-primary)] active:translate-y-[1px] active:shadow-none font-display font-bold text-xs w-full"
                         >
                           {lang === 'hu' ? 'PNG letöltése' : 'Download PNG'}
                         </a>
                       </div>
                     )}
 
-                    <div className="border-t border-line pt-2.5 grid grid-cols-2 gap-1.5">
-                      <Button variant="secondary" onClick={() => imgFileInputRef.current?.click()}>
+                    <div className="pt-3 grid grid-cols-2 gap-1.5">
+                      <Button variant="secondary" fn="file" onClick={() => imgFileInputRef.current?.click()}>
                         <ImageIcon className="w-3.5 h-3.5" />
                         {t.export.imgImport}
                       </Button>
-                      <Button variant="secondary" onClick={() => knitFileInputRef.current?.click()}>
+                      <Button variant="secondary" fn="file" onClick={() => knitFileInputRef.current?.click()}>
                         <Upload className="w-3.5 h-3.5" />
                         {t.export.openKnit}
                       </Button>
@@ -5337,8 +5125,8 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
         onClose={() => setCustomStitchModalOpen(false)}
         maxWidthClass="max-w-md max-h-[88vh]"
       >
-        <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-3.5">
-          <SectionTitle className="border-b-0 pb-0 text-base">{t.panels.addCustomStitch}</SectionTitle>
+        <div className="flex items-center justify-between gap-4 px-5 py-3.5">
+          <SectionTitle className="pb-0 text-base">{t.panels.addCustomStitch}</SectionTitle>
           <Button
             variant="icon"
             size="icon"
@@ -5390,34 +5178,41 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
               </label>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block">
-                <FieldLabel className="mb-1">{lang === 'hu' ? 'Felhasznál (szem)' : 'Uses (stitches)'}</FieldLabel>
-                <Input
-                  compact
-                  type="number"
-                  min={0}
-                  max={6}
-                  value={csUses}
-                  onChange={(e) => setCsUses(Number(e.target.value))}
-                  className="tabular-nums"
-                />
-              </label>
-              <label className="block">
-                <FieldLabel className="mb-1">{lang === 'hu' ? 'Létrehoz (szem)' : 'Makes (stitches)'}</FieldLabel>
-                <Input
-                  compact
-                  type="number"
-                  min={0}
-                  max={3}
-                  value={csMakes}
-                  onChange={(e) => setCsMakes(Number(e.target.value))}
-                  className="tabular-nums"
-                />
-              </label>
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <FieldLabel className="mb-1">{lang === 'hu' ? 'Felhasznál (szem)' : 'Uses (stitches)'}</FieldLabel>
+                  <Input
+                    compact
+                    type="number"
+                    min={0}
+                    max={6}
+                    value={csUses}
+                    onChange={(e) => setCsUses(Number(e.target.value))}
+                    className="tabular-nums"
+                  />
+                </label>
+                <label className="block">
+                  <FieldLabel className="mb-1">{lang === 'hu' ? 'Létrehoz (szem)' : 'Makes (stitches)'}</FieldLabel>
+                  <Input
+                    compact
+                    type="number"
+                    min={0}
+                    max={3}
+                    value={csMakes}
+                    onChange={(e) => setCsMakes(Number(e.target.value))}
+                    className="tabular-nums"
+                  />
+                </label>
+              </div>
+              <p className="text-[11px] text-ink-muted leading-snug">
+                {lang === 'hu'
+                  ? '„Felhasznál”: hány meglévő szemet köt le a tűről. „Létrehoz”: hány új szem marad utána (pl. ráhajtás: 0 → 1).'
+                  : '“Uses”: stitches consumed from needle. “Makes”: resulting stitches kept (e.g. yarn over: 0 → 1).'}
+              </p>
             </div>
 
-            <Button variant="primary" onClick={handleAddCustomStitch} className="w-full">
+            <Button variant="primary" fn="draw" onClick={handleAddCustomStitch} className="w-full">
               <PlusCircle className="w-4 h-4" />
               <span>{lang === 'hu' ? 'Szemjel hozzáadása' : 'Add custom stitch'}</span>
             </Button>
@@ -5426,11 +5221,11 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
           </div>
 
           {doc.cus.length > 0 && (
-            <div className="border-t border-line pt-3.5 space-y-2">
+            <div className="pt-3.5 space-y-2">
               <div className="text-xs font-semibold text-ink-secondary">
                 {lang === 'hu' ? `Egyedi szemjelek (${doc.cus.length})` : `Custom stitches (${doc.cus.length})`}
               </div>
-              <div className="divide-y divide-line rounded-kw-sm border border-line">
+              <div className="space-y-1.5">
                 {doc.cus.map((c, cIdx) => {
                   const fullIdx = BUILTIN_STITCHES.length + cIdx;
                   const usedCount = doc.sy.reduce(
@@ -5438,9 +5233,9 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
                     0
                   );
                   return (
-                    <div key={`${c.n}-${cIdx}`} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                    <div key={`${c.n}-${cIdx}`} className="flex items-center justify-between gap-2 rounded-kw-sm bg-surface-subtle/70 px-3 py-2 text-xs">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-6 h-6 rounded-[3px] border border-line bg-surface-subtle flex items-center justify-center font-bold shrink-0">
+                        <span className="w-6 h-6 rounded-[3px] border-0 bg-surface-recessed flex items-center justify-center font-bold shrink-0">
                           {c.g}
                         </span>
                         <span className="font-mono font-semibold text-ink">{c.n}</span>
@@ -5488,15 +5283,334 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
         </div>
       </Modal>
 
-      {/* Dedicated Modal: Grid Editor (Text-to-Grid + Size and Transform) */}
+      {/* Dedicated Centered Modal with Blurred Backdrop: Pattern & Checks */}
+      <Modal
+        open={inspectorModalOpen}
+        onClose={() => setInspectorModalOpen(false)}
+        maxWidthClass="max-w-xl max-h-[86vh]"
+      >
+        <div className="flex items-center justify-between gap-4 px-5 py-3.5 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <SectionTitle className="pb-0 text-base truncate">{t.toolbar.rightPanel}</SectionTitle>
+            <span className="font-mono text-xs font-semibold text-ink-muted tabular-nums shrink-0">
+              {doc.cols} × {doc.rows} · {formatDimensionsCm(doc.cols, doc.rows, doc.gauge)}
+            </span>
+          </div>
+          <Button
+            variant="icon"
+            size="icon"
+            onClick={() => setInspectorModalOpen(false)}
+            aria-label={lang === 'hu' ? 'Bezárás' : 'Close'}
+          >
+            <X className="w-4 h-4" />
+          </Button>
+        </div>
+
+        {/* Instant Verdict + Active Row (Non-scrolling Header Section) */}
+        <div className="shrink-0 space-y-2.5 px-5 pb-3">
+          {analysis.mismatchRows.length > 0 || analysis.floatRows.length > 0 || analysis.multiColorRows.length > 0 ? (
+            <Alert
+              tone={analysis.mismatchRows.length > 0 ? 'danger' : 'warning'}
+              className="px-3.5 py-2.5 text-xs space-y-1.5"
+            >
+              {analysis.mismatchRows.length > 0 && (
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 font-bold">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {lang === 'hu'
+                        ? `Szemszám-eltérés ${analysis.mismatchRows.length} sorban`
+                        : `Stitch count mismatch in ${analysis.mismatchRows.length} row(s)`}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {analysis.mismatchRows.slice(0, 10).map((rn) => (
+                      <button
+                        key={`mdl-err-${rn}`}
+                        type="button"
+                        onClick={() => {
+                          setCursor((prev) => ({ ...prev, r: Math.max(0, Math.min(doc.rows - 1, doc.rows - rn)) }));
+                          setInspectorModalOpen(false);
+                          window.requestAnimationFrame(() => scrollToChartRow(rn));
+                        }}
+                        className="rounded-kw-sm border-0 bg-surface/90 text-ink px-2 py-0.5 font-mono text-[11px] font-bold shadow-[var(--kw-btn-shadow)] cursor-pointer active:translate-y-[1px]"
+                      >
+                        {lang === 'hu' ? `${rn}. sor` : `R${rn}`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {analysis.floatRows.length > 0 && (
+                <div className="space-y-1">
+                  <div className="font-semibold">
+                    {lang === 'hu'
+                      ? `Hosszú szál (> ${floatLimit} szem) ${analysis.floatRows.length} sorban:`
+                      : `Long floats (> ${floatLimit} sts) in ${analysis.floatRows.length} row(s):`}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {analysis.floatRows.slice(0, 10).map((rn) => (
+                      <button
+                        key={`mdl-flt-${rn}`}
+                        type="button"
+                        onClick={() => {
+                          setCursor((prev) => ({ ...prev, r: Math.max(0, Math.min(doc.rows - 1, doc.rows - rn)) }));
+                          setInspectorModalOpen(false);
+                          window.requestAnimationFrame(() => scrollToChartRow(rn));
+                        }}
+                        className="rounded-kw-sm border-0 bg-surface/85 text-ink px-2 py-0.5 font-mono text-[11px] font-semibold shadow-[var(--kw-btn-shadow)] cursor-pointer active:translate-y-[1px]"
+                      >
+                        {lang === 'hu' ? `${rn}. sor` : `R${rn}`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {analysis.multiColorRows.length > 0 && (
+                <div className="text-[11px] opacity-90">
+                  {t.checks.colorWarn} {analysis.multiColorRows.slice(0, 8).join(', ')}
+                  {analysis.multiColorRows.length > 8 ? '…' : ''}
+                </div>
+              )}
+            </Alert>
+          ) : (
+            <div className="rounded-kw-md bg-fn-knit-soft/75 text-fn-knit-ink px-3.5 py-2.5 text-xs font-semibold flex items-center gap-2">
+              <Check className="w-4 h-4 shrink-0" />
+              <span>
+                {lang === 'hu'
+                  ? `Minden sor szemszáma rendben (${doc.rows} sor)`
+                  : `All ${doc.rows} rows match stitch counts`}
+              </span>
+            </div>
+          )}
+
+          {activeLiveRow && (
+            <div className="rounded-kw-sm bg-fn-knit-soft/45 px-3 py-2 text-xs space-y-1">
+              <div className="flex items-center justify-between gap-2 tabular-nums">
+                <span className="font-semibold text-fn-knit-ink">
+                  {lang === 'hu' ? `${activeLiveRow.rowNum}. sor (${activeLiveRow.tag})` : `Row ${activeLiveRow.rowNum} (${activeLiveRow.tag})`}
+                </span>
+                <span className={cn('font-mono text-[11px] font-semibold', activeRowAnalysis?.status === 'mismatch' ? 'text-danger' : 'text-ink-muted')}>
+                  {activeRowAnalysis
+                    ? `${activeRowAnalysis.uses} → ${activeRowAnalysis.made}`
+                    : `${doc.cols} → ${doc.cols}`}
+                </span>
+              </div>
+              <div className="font-mono text-ink-secondary break-words leading-snug">
+                {activeLiveRow.text}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Scrollable Unified Body */}
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 pb-4 space-y-4">
+          {/* 1. Yarns & Stitches Spotlight */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-ink-secondary">
+                {lang === 'hu' ? 'Fonaligény és kiemelés a rácson' : 'Yarns & canvas spotlight'}
+              </span>
+              {(highlightYarn !== null || highlightSym !== null) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHighlightYarn(null);
+                    setHighlightSym(null);
+                  }}
+                  className="rounded-kw-sm border-0 bg-fn-danger-soft text-fn-danger-ink px-2 py-0.5 text-[11px] font-semibold shadow-[var(--kw-btn-shadow)] cursor-pointer"
+                >
+                  {lang === 'hu' ? 'Kiemelés ki' : 'Clear'}
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {doc.pal.map((hex, idx) => {
+                const st = yarnStats[idx];
+                const highlighted = highlightYarn === idx;
+                return (
+                  <button
+                    key={`mdl-y-${idx}`}
+                    type="button"
+                    aria-pressed={highlighted}
+                    onClick={() => setHighlightYarn((prev) => (prev === idx ? null : idx))}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 min-h-[34px] rounded-kw-sm border-0 px-2.5 py-1 text-xs cursor-pointer shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none tabular-nums',
+                      highlighted
+                        ? 'bg-fn-knit text-fn-knit-fg font-semibold shadow-[var(--kw-btn-shadow-primary)]'
+                        : 'bg-surface-subtle/85 text-ink hover:bg-surface-hover'
+                    )}
+                  >
+                    <span
+                      className="w-4 h-4 rounded-full flex items-center justify-center font-mono text-[10px] font-bold shrink-0"
+                      style={{ backgroundColor: hex, color: contrastInk(hex) }}
+                    >
+                      {YARN_LETTERS[idx]}
+                    </span>
+                    <span className="font-mono text-[11px]">
+                      {st.pct}% · ~{st.meters}m · ~{st.grams}g
+                    </span>
+                    <Eye className={cn('w-3 h-3 shrink-0', highlighted ? 'opacity-100' : 'opacity-40')} />
+                  </button>
+                );
+              })}
+            </div>
+
+            {usedLegendStitches.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {usedLegendStitches.map((st) => {
+                  const highlighted = highlightSym === st.idx;
+                  const shortName = (lang === 'hu' ? st.titleHu : st.titleEn).split('(')[0].trim();
+                  return (
+                    <button
+                      key={`mdl-s-${st.idx}`}
+                      type="button"
+                      aria-pressed={highlighted}
+                      onClick={() => setHighlightSym((prev) => (prev === st.idx ? null : st.idx))}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 min-h-[32px] rounded-kw-sm border-0 px-2 py-1 text-xs cursor-pointer shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none',
+                        highlighted
+                          ? 'bg-fn-knit text-fn-knit-fg font-semibold shadow-[var(--kw-btn-shadow-primary)]'
+                          : 'bg-surface-subtle/75 text-ink-secondary hover:bg-surface-hover hover:text-ink'
+                      )}
+                    >
+                      <span className="font-semibold text-sm leading-none">{st.glyph}</span>
+                      <span className="font-mono font-semibold">{st.code}</span>
+                      <span className="text-[11px] opacity-80 truncate max-w-[120px]">{shortName}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* 2. Unified Row-by-Row Instructions + Stitch & Float Status */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-ink-secondary">
+                {lang === 'hu' ? 'Sorok (kattints az ugráshoz)' : 'Rows (click to jump)'}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  fn="file"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(fullLiveText).catch(() => {});
+                    setStatusMsg(lang === 'hu' ? 'Szöveges leírás másolva.' : 'Pattern instructions copied.');
+                  }}
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>{lang === 'hu' ? 'Másolás' : 'Copy'}</span>
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  fn="file"
+                  onClick={() =>
+                    triggerBlobDownload(new Blob([fullLiveText], { type: 'text/plain' }), `${safeFilename(doc.nm)}.txt`)
+                  }
+                >
+                  TXT
+                </Button>
+                <label className="inline-flex items-center gap-1.5 text-[11px] text-ink-secondary font-semibold">
+                  <span>{lang === 'hu' ? 'Max szál' : 'Max float'}</span>
+                  <Input
+                    compact
+                    type="number"
+                    min={3}
+                    max={20}
+                    value={floatLimit}
+                    onChange={(e) => setFloatLimit(Math.max(3, Math.min(20, Number(e.target.value) || 5)))}
+                    className="w-14 min-h-[30px] py-0.5 px-1.5 text-right text-xs tabular-nums"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              {livePatternRows.map((item) => {
+                const rowCheck = analysis.rows.find((r) => r.rowNum === item.rowNum);
+                const isActive = item.rowNum === activeCursorRow;
+                const isMismatch = rowCheck?.status === 'mismatch';
+                const isLongFloat = !isMismatch && (rowCheck?.maxFloat ?? 0) > floatLimit;
+                return (
+                  <button
+                    key={`mdl-lr-${item.rowNum}`}
+                    type="button"
+                    onClick={() => {
+                      setCursor((prev) => ({ ...prev, r: Math.max(0, Math.min(doc.rows - 1, doc.rows - item.rowNum)) }));
+                      setInspectorModalOpen(false);
+                      window.requestAnimationFrame(() => scrollToChartRow(item.rowNum));
+                    }}
+                    className={cn(
+                      'w-full text-left rounded-kw-sm border-0 px-3 py-2 cursor-pointer transition-colors shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none',
+                      isMismatch
+                        ? 'bg-danger-surface text-danger-fg'
+                        : isLongFloat
+                        ? 'bg-warning-surface text-warning-fg'
+                        : isActive
+                        ? 'bg-fn-knit-soft text-fn-knit-ink'
+                        : 'bg-surface-subtle/70 text-ink hover:bg-surface-hover'
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs font-semibold tabular-nums">
+                      <span className="font-mono">
+                        {isActive ? '▸ ' : ''}
+                        {lang === 'hu' ? `${item.rowNum}. sor` : `R${item.rowNum}`}
+                        {item.tag ? ` · ${item.tag}` : ''}
+                      </span>
+                      <span className="font-mono text-[11px] opacity-85">
+                        {rowCheck ? `${rowCheck.uses}→${rowCheck.made}` : `${doc.cols}→${doc.cols}`}
+                        {rowCheck && rowCheck.maxFloat > 0 ? ` · ${lang === 'hu' ? 'szál' : 'flt'} ${rowCheck.maxFloat}` : ''}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 font-mono text-xs break-words leading-snug opacity-95">
+                      {item.text}
+                    </div>
+                    {isMismatch && rowCheck?.message && (
+                      <div className="mt-1 text-[11px] font-semibold">
+                        {rowCheck.message}
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Footer Trigger: Text <-> Grid */}
+        <div className="shrink-0 px-5 pt-2 pb-4">
+          <ListRowButton
+            density="md"
+            fn="file"
+            onClick={() => {
+              setInspectorModalOpen(false);
+              if (!instructionsText.trim()) generateRowInstructions();
+              setGridEditorModalOpen(true);
+            }}
+            className="justify-between font-semibold"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <FileCode2 className="w-4 h-4 shrink-0" />
+              <span className="truncate">{lang === 'hu' ? 'Szöveg ↔ Rács' : 'Text ↔ Grid'}</span>
+            </span>
+            <ArrowUpRight className="w-4 h-4 shrink-0" />
+          </ListRowButton>
+        </div>
+      </Modal>
+
+      {/* Dedicated Modal: Text <-> Grid Editor */}
       <Modal
         open={gridEditorModalOpen}
         onClose={() => setGridEditorModalOpen(false)}
         maxWidthClass="max-w-2xl max-h-[88vh]"
       >
-        <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-3.5">
-          <SectionTitle className="border-b-0 pb-0 text-base">
-            {lang === 'hu' ? 'Rácsszerkesztő' : 'Grid editor'}
+        <div className="flex items-center justify-between gap-4 px-5 py-3.5">
+          <SectionTitle className="pb-0 text-base">
+            {lang === 'hu' ? 'Szöveg ↔ Rács' : 'Text ↔ Grid'}
           </SectionTitle>
           <Button
             variant="icon"
@@ -5508,231 +5622,56 @@ export const DesignerWorkspace: React.FC<DesignerWorkspaceProps> = ({
           </Button>
         </div>
 
-        <div className="border-b border-line bg-surface-subtle/50 px-5 py-2.5">
-          <SegmentedControl className="grid grid-cols-2 w-full max-w-md gap-0.5">
-            <ToggleButton
-              layout="seg"
-              tone="neutral"
-              pressed={gridEditorTab === 'text'}
-              onClick={() => {
-                if (!instructionsText.trim()) generateRowInstructions();
-                setGridEditorTab('text');
-              }}
-              className="text-xs"
-            >
-              {lang === 'hu' ? 'Szöveg → rács' : 'Text → grid'}
-            </ToggleButton>
-            <ToggleButton
-              layout="seg"
-              tone="neutral"
-              pressed={gridEditorTab === 'size'}
-              onClick={() => setGridEditorTab('size')}
-              className="text-xs"
-            >
-              {t.panels.size}
-            </ToggleButton>
-          </SegmentedControl>
-        </div>
-
         <div className="overflow-y-auto p-5 space-y-4 text-sm">
-          {gridEditorTab === 'text' ? (
-            <div className="space-y-3">
-              <p className="text-xs text-ink-secondary">
-                {lang === 'hu'
-                  ? 'Írd be vagy módosítsd a sorleírásokat (pl. Row 1: k5, p2, k2tog), majd alkalmazd a rácsra.'
-                  : 'Write or edit row instructions (e.g. Row 1: k5, p2, k2tog), then apply directly to the grid.'}
-              </p>
-              <Textarea
-                rows={10}
-                value={instructionsText}
-                onChange={(e) => setInstructionsText(e.target.value)}
-                placeholder="Row 1: k5, p2, k2tog..."
-                className="p-3 font-mono text-xs leading-relaxed"
-              />
-              {parseErrors.length > 0 && (
-                <ul className="rounded-kw-sm bg-danger-surface px-3 py-2 text-xs font-medium text-danger-fg space-y-0.5">
-                  {parseErrors.map((err, idx) => (
-                    <li key={idx}>• {err}</li>
-                  ))}
-                </ul>
-              )}
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <Button variant="secondary" onClick={generateRowInstructions}>
-                  {lang === 'hu' ? 'Frissítés rácsról' : 'Load from grid'}
-                </Button>
-                <Button variant="primary" onClick={applyInstructionsToGrid}>
-                  {t.export.fromTxt}
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <label>
-                  <FieldLabel className="mb-1">{t.size.cols}</FieldLabel>
-                  <Input
-                    compact
-                    type="number"
-                    min={2}
-                    max={300}
-                    value={sizeCols}
-                    onChange={(e) => setSizeCols(Number(e.target.value))}
-                    className="tabular-nums"
-                  />
-                </label>
-                <label>
-                  <FieldLabel className="mb-1">{t.size.rows}</FieldLabel>
-                  <Input
-                    compact
-                    type="number"
-                    min={2}
-                    max={400}
-                    value={sizeRows}
-                    onChange={(e) => setSizeRows(Number(e.target.value))}
-                    className="tabular-nums"
-                  />
-                </label>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <Button variant="primary" onClick={handleResize}>
-                  {t.size.resize}
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    pushUndo(doc);
-                    onChangeDoc({
-                      ...doc,
-                      grid: doc.grid.map((r) => r.slice().reverse()),
-                      sy: doc.sy.map((r) => r.slice().reverse().map(swapHorizontalStitch)),
-                      updatedAt: Date.now(),
-                    });
-                  }}
-                >
-                  {t.size.flipH}
-                </Button>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 border-t border-line pt-3">
-                {(
-                  [
-                    {
-                      label: lang === 'hu' ? 'Felül (sor)' : 'Top row',
-                      onDec: () => handleEdgeRow('top', 'remove'),
-                      onInc: () => handleEdgeRow('top', 'add'),
-                      decDisabled: doc.rows <= 2,
-                      incDisabled: doc.rows >= 400,
-                    },
-                    {
-                      label: lang === 'hu' ? 'Alul (sor)' : 'Bottom row',
-                      onDec: () => handleEdgeRow('bottom', 'remove'),
-                      onInc: () => handleEdgeRow('bottom', 'add'),
-                      decDisabled: doc.rows <= 2,
-                      incDisabled: doc.rows >= 400,
-                    },
-                    {
-                      label: lang === 'hu' ? 'Balra (oszlop)' : 'Left col',
-                      onDec: () => handleEdgeCol('left', 'remove'),
-                      onInc: () => handleEdgeCol('left', 'add'),
-                      decDisabled: doc.cols <= 2,
-                      incDisabled: doc.cols >= 300,
-                    },
-                    {
-                      label: lang === 'hu' ? 'Jobbra (oszlop)' : 'Right col',
-                      onDec: () => handleEdgeCol('right', 'remove'),
-                      onInc: () => handleEdgeCol('right', 'add'),
-                      decDisabled: doc.cols <= 2,
-                      incDisabled: doc.cols >= 300,
-                    },
-                  ] as const
-                ).map((dir) => (
-                  <div
-                    key={dir.label}
-                    className="flex items-center justify-between gap-1.5 rounded-kw-sm bg-surface-subtle/85 px-2.5 py-1.5"
-                  >
-                    <span className="text-xs font-medium text-ink-secondary truncate">{dir.label}</span>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        disabled={dir.decDisabled}
-                        onClick={dir.onDec}
-                        aria-label={`${dir.label} −1`}
-                        className="min-h-[32px] min-w-[30px] rounded-[2.5px] border-0 bg-surface flex items-center justify-center text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none disabled:opacity-35 cursor-pointer"
-                      >
-                        <Minus className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={dir.incDisabled}
-                        onClick={dir.onInc}
-                        aria-label={`${dir.label} +1`}
-                        className="min-h-[32px] min-w-[30px] rounded-[2.5px] border-0 bg-surface flex items-center justify-center text-ink hover:bg-surface-hover shadow-[var(--kw-btn-shadow)] active:translate-y-[1px] active:shadow-none disabled:opacity-35 cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
+          <div className="space-y-3">
+            <p className="text-xs text-ink-secondary leading-relaxed">
+              {lang === 'hu'
+                ? 'Írd be vagy módosítsd a sorleírásokat (pl. Row 1: k5, p2, k2tog), majd alkalmazd a rácsra. Alapkódok: k = sima, p = fordított, yo = ráhajtás, k2tog = 2 összekötve.'
+                : 'Write or edit row instructions (e.g. Row 1: k5, p2, k2tog), then apply to the grid. Common codes: k = knit, p = purl, yo = yarn over, k2tog = knit 2 together.'}
+            </p>
+            <Textarea
+              rows={10}
+              value={instructionsText}
+              onChange={(e) => setInstructionsText(e.target.value)}
+              placeholder="Row 1: k5, p2, k2tog..."
+              className="p-3 font-mono text-xs leading-relaxed"
+            />
+            {parseErrors.length > 0 && (
+              <ul className="rounded-kw-sm bg-danger-surface px-3 py-2 text-xs font-medium text-danger-fg space-y-0.5">
+                {parseErrors.map((err, idx) => (
+                  <li key={idx}>• {err}</li>
                 ))}
-              </div>
-
-              <div className="border-t border-line pt-3 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-ink-secondary">{t.size.shift}</span>
-                  <label className="flex items-center gap-2 text-xs cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={shiftWrap}
-                      onChange={(e) => setShiftWrap(e.target.checked)}
-                      className="w-4 h-4 accent-neutral-800 dark:accent-neutral-300"
-                    />
-                    <span>{t.size.wrap}</span>
-                  </label>
-                </div>
-                <div className="grid grid-cols-4 gap-2">
-                  <Button variant="secondary" size="sm" onClick={() => handleShift(0, -1)} aria-label="Shift left">
-                    <ArrowLeft className="w-4 h-4" />
-                  </Button>
-                  <Button variant="secondary" size="sm" onClick={() => handleShift(-1, 0)} aria-label="Shift up">
-                    <ArrowUp className="w-4 h-4" />
-                  </Button>
-                  <Button variant="secondary" size="sm" onClick={() => handleShift(1, 0)} aria-label="Shift down">
-                    <ArrowDown className="w-4 h-4" />
-                  </Button>
-                  <Button variant="secondary" size="sm" onClick={() => handleShift(0, 1)} aria-label="Shift right">
-                    <ArrowRight className="w-4 h-4" />
-                  </Button>
-                </div>
-              </div>
-
-              <div className="border-t border-line pt-3 flex items-end gap-2">
-                <label className="flex-1">
-                  <FieldLabel className="mb-1">{t.size.stretchLabel}</FieldLabel>
-                  <Input
-                    compact
-                    type="number"
-                    min={2}
-                    max={20}
-                    value={stretchEvery}
-                    onChange={(e) => setStretchEvery(Number(e.target.value))}
-                    className="tabular-nums"
-                  />
-                </label>
-                <Button variant="secondary" onClick={handleStretchRows}>
-                  {t.size.stretchBtn}
-                </Button>
-              </div>
-
-              <Button
-                variant="danger"
-                onClick={handleClearPattern}
-                className="w-full"
-              >
-                <RotateCcw className="w-4 h-4" />
-                {t.size.reset}
+              </ul>
+            )}
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Button variant="secondary" fn="file" onClick={generateRowInstructions}>
+                {lang === 'hu' ? 'Frissítés rácsról' : 'Load from grid'}
+              </Button>
+              <Button variant="primary" fn="draw" onClick={applyInstructionsToGrid}>
+                {t.export.fromTxt}
               </Button>
             </div>
-          )}
+          </div>
+
+          <div className="pt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-ink-muted">
+              {lang === 'hu'
+                ? 'Sor- és oszlopszám módosítása, tükrözés vagy eltolás:'
+                : 'Need to resize rows/columns, flip, or shift?'}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              fn="canvas"
+              onClick={() => {
+                setGridEditorModalOpen(false);
+                setPatternSizeOpen(true);
+                setActiveDrawer('pattern');
+              }}
+            >
+              <span>{lang === 'hu' ? 'Rácsméret és átalakítás →' : 'Grid Size & Transform →'}</span>
+            </Button>
+          </div>
         </div>
       </Modal>
 
@@ -5840,7 +5779,7 @@ export const PatternLibraryModal: React.FC<{
 
   return (
     <Modal open={open} onClose={onClose} maxWidthClass="max-w-2xl max-h-[85vh]">
-      <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
+      <div className="flex items-center justify-between gap-4 px-6 py-4">
         <div>
           <SectionTitle>{lang === 'hu' ? 'Mintakönyvtár' : 'Pattern Library'}</SectionTitle>
           <p className="text-xs text-ink-muted mt-0.5">
@@ -5854,9 +5793,10 @@ export const PatternLibraryModal: React.FC<{
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-subtle px-6 py-3">
+      <div className="flex flex-wrap items-center gap-2 bg-surface-subtle px-6 py-3">
         <Button
           variant="primary"
+          fn="file"
           onClick={() => {
             onNewPattern();
             onClose();
@@ -5865,7 +5805,7 @@ export const PatternLibraryModal: React.FC<{
           <FilePlus2 className="w-4 h-4" />
           {lang === 'hu' ? 'Új üres minta' : 'New blank pattern'}
         </Button>
-        <Button variant="secondary" onClick={() => fileRef.current?.click()}>
+        <Button variant="secondary" fn="file" onClick={() => fileRef.current?.click()}>
           <Upload className="w-4 h-4" />
           {lang === 'hu' ? '.knit importálása' : 'Import .knit'}
         </Button>
@@ -5877,11 +5817,17 @@ export const PatternLibraryModal: React.FC<{
         )}
       </div>
 
-      <div className="overflow-y-auto divide-y divide-line px-6 py-2">
+      <div className="overflow-y-auto space-y-1 px-6 py-3">
         {patterns.map((p) => {
           const isActive = p.id === activeId;
           return (
-            <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+            <div
+              key={p.id}
+              className={cn(
+                'flex flex-wrap items-center justify-between gap-3 rounded-kw-md px-3 -mx-3 py-3 transition-colors',
+                isActive ? 'bg-fn-file-soft/45' : 'hover:bg-surface-hover/50'
+              )}
+            >
               <button
                 type="button"
                 onClick={() => {
@@ -5891,9 +5837,9 @@ export const PatternLibraryModal: React.FC<{
                 className="flex-1 min-w-[200px] text-left group cursor-pointer"
               >
                 <div className="flex items-center gap-2">
-                  <span className="font-medium text-sm text-ink group-hover:text-accent transition-colors">{p.nm}</span>
+                  <span className="font-medium text-sm text-ink group-hover:text-fn-file-ink transition-colors">{p.nm}</span>
                   {isActive && (
-                    <span className="text-xs font-semibold text-accent">
+                    <span className="text-xs font-semibold text-fn-file-ink">
                       · {lang === 'hu' ? 'Aktív' : 'Active'}
                     </span>
                   )}
@@ -5909,20 +5855,20 @@ export const PatternLibraryModal: React.FC<{
                 <Button
                   variant="icon"
                   size="icon"
+                  fn="file"
                   onClick={() => handleExportOne(p)}
                   title={lang === 'hu' ? '.knit mentése' : 'Download .knit'}
                   aria-label={lang === 'hu' ? '.knit mentése' : 'Download .knit'}
-                  className="text-ink-muted hover:text-ink"
                 >
                   <Upload className="w-4 h-4 rotate-180" />
                 </Button>
                 <Button
                   variant="icon"
                   size="icon"
+                  fn="file"
                   onClick={() => onDuplicatePattern(p.id)}
                   title={lang === 'hu' ? 'Másolat készítése' : 'Duplicate'}
                   aria-label={lang === 'hu' ? 'Másolat készítése' : 'Duplicate'}
-                  className="text-ink-muted hover:text-ink"
                 >
                   <Copy className="w-4 h-4" />
                 </Button>
@@ -6006,7 +5952,7 @@ const ImageImportModal: React.FC<{
 
   return (
     <Modal open={!!imageElement} onClose={onClose} maxWidthClass="max-w-2xl max-h-[90vh]">
-      <div className="flex items-center justify-between border-b border-line px-6 py-4">
+      <div className="flex items-center justify-between px-6 py-4">
         <SectionTitle>{t.export.imgImport}</SectionTitle>
         <Button variant="icon" size="icon" onClick={onClose} aria-label={lang === 'hu' ? 'Bezárás' : 'Close'} className="text-ink-muted">
           <X className="w-5 h-5" />
@@ -6014,8 +5960,8 @@ const ImageImportModal: React.FC<{
       </div>
 
       <div className="overflow-y-auto p-6 grid gap-6 md:grid-cols-[1fr_280px]">
-        <div className="flex flex-col items-center justify-center rounded-kw-md border border-line-strong bg-surface-subtle p-4 min-h-[240px]">
-          <canvas ref={previewRef} className="max-w-full max-h-[340px] rounded-kw-sm border border-line-strong" />
+        <div className="flex flex-col items-center justify-center rounded-kw-md border-0 bg-surface-recessed p-4 min-h-[240px]">
+          <canvas ref={previewRef} className="max-w-full max-h-[340px] rounded-kw-sm bg-paper shadow-kw-sm" />
           <p className="mt-2 font-mono text-xs text-ink-muted tabular-nums">
             {cols} × {rows} {lang === 'hu' ? 'szem' : 'stitches'}
           </p>
@@ -6091,12 +6037,13 @@ const ImageImportModal: React.FC<{
         </div>
       </div>
 
-      <div className="flex items-center justify-end gap-3 border-t border-line px-6 py-4">
+      <div className="flex items-center justify-end gap-3 px-6 py-4">
         <Button variant="secondary" onClick={onClose}>
           {lang === 'hu' ? 'Mégse' : 'Cancel'}
         </Button>
         <Button
           variant="primary"
+          fn="file"
           onClick={() => {
             if (!result) return;
             onApply(result.grid, result.palette, useImagePal);
